@@ -1,0 +1,23 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+# Android / Gradle
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+# Flutter
+.dart_tool/
+.flutter-plugins*
+# OS
+.DS_Store
