@@ -41,10 +41,10 @@ import kotlinx.coroutines.launch
 import kotlin.math.exp
 
 /**
- * Ouverture d'AURA (≈ 2,6 s), calée sur le son :
- *  - 0,05 s « ta » : un trait de lumière s'allume au centre ;
- *  - 0,42 s « daaam » : le halo s'ouvre, les lettres A U R A se resserrent ;
- *  - 1,62 s « pling » : un reflet traverse le logo ;
+ * Ouverture d'AURA (≈ 2,6 s), calée sur le son ([IntroCues]) :
+ *  - coup feutré : un trait de lumière s'allume au centre ;
+ *  - l'accord s'ouvre : le halo grandit, les lettres A U R A se resserrent ;
+ *  - sommet : un reflet traverse le logo ;
  *  - 2,1 s : fondu vers l'application.
  * Une touche de la télécommande passe l'ouverture.
  */
@@ -71,6 +71,7 @@ fun IntroScreen(sound: IntroSound, onFinished: () -> Unit, playSound: Boolean = 
     BackHandler { finish() }
 
     val ms = clock.value
+    val cues = sound.cues
     fun stage(start: Int, dur: Int) = FastOutSlowInEasing.transform(((ms - start) / dur).coerceIn(0f, 1f))
     val fadeOut = 1f - stage(2_100, 500)
 
@@ -86,9 +87,9 @@ fun IntroScreen(sound: IntroSound, onFinished: () -> Unit, playSound: Boolean = 
             val h = size.height
             val c = Offset(w / 2, h / 2)
             // « ta » : petit éclat, puis « daaam » : halo qui s'ouvre et respire.
-            val tick = stage(50, 160) * exp(-((ms - 50f).coerceAtLeast(0f)) / 260f)
-            val bloom = stage(420, 900)
-            val pulse = 1f + 0.04f * kotlin.math.sin(ms / 70f) * (1f - stage(1_300, 300))
+            val tick = stage(cues.tick, 160) * exp(-((ms - cues.tick).coerceAtLeast(0f)) / 260f)
+            val bloom = stage(cues.bloom, 900)
+            val pulse = 1f + 0.04f * kotlin.math.sin(ms / 70f) * (1f - stage(cues.sheen - 300, 300))
             drawCircle(
                 Brush.radialGradient(
                     0f to AuraColors.Accent.copy(alpha = 0.85f * bloom),
@@ -107,7 +108,7 @@ fun IntroScreen(sound: IntroSound, onFinished: () -> Unit, playSound: Boolean = 
                 radius = w * 0.18f, center = c,
             )
             // Trait de lumière horizontal qui s'étire depuis le centre.
-            val line = stage(50, 700)
+            val line = stage(cues.tick, 700)
             val half = w * 0.36f * line
             drawRect(
                 Brush.horizontalGradient(
@@ -120,14 +121,14 @@ fun IntroScreen(sound: IntroSound, onFinished: () -> Unit, playSound: Boolean = 
             )
             drawRect(Brush.radialGradient(0.55f to Color.Transparent, 1f to AuraColors.Background, center = c, radius = w * 0.75f))
         }
-        Wordmark(ms, fadeOut)
+        Wordmark(ms, fadeOut, cues)
     }
 }
 
 @Composable
-private fun Wordmark(ms: Float, fadeOut: Float) {
+private fun Wordmark(ms: Float, fadeOut: Float, cues: IntroCues) {
     fun stage(start: Int, dur: Int) = FastOutSlowInEasing.transform(((ms - start) / dur).coerceIn(0f, 1f))
-    val sweep = -0.3f + 1.6f * stage(1_620, 650)
+    val sweep = -0.3f + 1.6f * stage(cues.sheen, 650)
     val widthPx = with(LocalDensity.current) { 560.dp.toPx() }
     val sheen = Brush.linearGradient(
         0f to AuraColors.OnSurface.copy(alpha = 0.86f),
@@ -137,12 +138,12 @@ private fun Wordmark(ms: Float, fadeOut: Float) {
         1f to AuraColors.OnSurface.copy(alpha = 0.86f),
         start = Offset(0f, 0f), end = Offset(widthPx, widthPx * 0.2f),
     )
-    val spacing = 0.06f + 0.5f * (1f - stage(380, 1_100))
+    val spacing = 0.06f + 0.5f * (1f - stage(cues.bloom - 40, 1_100))
     val style = AuraTheme.type.display.copy(
         fontSize = 150.sp, lineHeight = 160.sp, letterSpacing = spacing.em, fontWeight = FontWeight.Normal, brush = sheen,
     )
     val rise = with(LocalDensity.current) { 40.dp.toPx() }
-    Row(Modifier.graphicsLayer { alpha = fadeOut; val s = 1f + 0.03f * stage(1_620, 400); scaleX = s; scaleY = s }.testTag("introWordmark")) {
+    Row(Modifier.graphicsLayer { alpha = fadeOut; val s = 1f + 0.03f * stage(cues.sheen, 400); scaleX = s; scaleY = s }.testTag("introWordmark")) {
         "AURA".forEachIndexed { i, ch ->
             val p = stage(120 + i * 120, 760)
             Text(

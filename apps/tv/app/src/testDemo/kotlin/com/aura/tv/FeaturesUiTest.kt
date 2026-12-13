@@ -26,6 +26,8 @@ import org.junit.Assert.assertFalse
 import com.aura.tv.sources.SourcesCatalog
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
@@ -160,12 +162,40 @@ class FeaturesUiTest {
     }
 
     /** Régression vue sur la Philips : sans source, l'accueil affichait une rangée « Plateformes » vide sous la barre. */
+    @Test fun searchFiltersMoviesWhileTyping() {
+        val container = testContainer()
+        show(container) { ShellScreen(nav.navigator, initialTab = ShellTab.MOVIES) }
+        press("browseSearch")
+        compose.onNodeWithTag("browseSearchInput").performTextInput("SPRÌNG")
+        compose.waitForIdle()
+        compose.onNodeWithTag("browseCount").assertTextContains("1 résultat")
+        compose.onNode(hasText("Spring")).assertIsDisplayed()
+        shot("38_movies_search")
+        compose.onNodeWithTag("browseSearchInput").performTextReplacement("zzz")
+        compose.waitForIdle()
+        compose.onNodeWithTag("browseNoResult").assertIsDisplayed()
+    }
+
+    @Test fun searchFindsChannelsByNameOrNumber() {
+        val container = testContainer()
+        show(container) { ShellScreen(nav.navigator, initialTab = ShellTab.LIVE) }
+        press("liveSearch")
+        compose.onNodeWithTag("liveSearchInput").performTextInput("france")
+        compose.waitForIdle()
+        compose.onNodeWithTag("channel_2").assertIsDisplayed()
+        assertEquals(0, compose.onAllNodes(hasTestTag("channel_1")).fetchSemanticsNodes().size)
+        shot("39_live_search")
+        compose.onNodeWithTag("liveSearchInput").performTextReplacement("6")
+        compose.waitForIdle()
+        compose.onNodeWithTag("channel_6").assertIsDisplayed()
+    }
+
     @Test fun introPlaysThenOpensTheApp() {
         val container = testContainer()
         var finished = false
         compose.mainClock.autoAdvance = false
-        show(container) { com.aura.tv.ui.intro.IntroScreen(com.aura.tv.ui.intro.IntroSound.OFF, onFinished = { finished = true }, playSound = false) }
-        compose.mainClock.advanceTimeBy(1_750)
+        show(container) { com.aura.tv.ui.intro.IntroScreen(com.aura.tv.ui.intro.IntroSound.ELEGANT, onFinished = { finished = true }, playSound = false) }
+        compose.mainClock.advanceTimeBy(1_500)
         compose.onNodeWithTag("introWordmark").assertIsDisplayed()
         shot("37_intro")
         assertFalse(finished)

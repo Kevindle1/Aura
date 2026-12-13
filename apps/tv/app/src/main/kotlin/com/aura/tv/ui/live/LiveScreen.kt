@@ -96,11 +96,17 @@ fun LiveContent(channels: List<Channel>, navigator: AuraNavigator) {
     var favoritesOnly by remember { mutableStateOf(false) }
     val all = remember(channels) { channels.sortedBy { it.number } }
     // Mode « Favoris » : uniquement les chaînes favorites, dans l'ordre où elles ont été ajoutées.
-    val sorted = remember(all, favoritesOnly, favoriteIds) {
-        if (!favoritesOnly) all
+    var query by remember { mutableStateOf("") }
+    val searchable = remember(all) { all.associate { it.id.value to com.aura.tv.ui.common.SearchText.normalize("${it.number} ${it.name}") } }
+    val words = com.aura.tv.ui.common.SearchText.words(query)
+    val sorted = remember(all, favoritesOnly, favoriteIds, query) {
+        val base = if (!favoritesOnly) all
         else favoriteIds.mapNotNull { id -> all.firstOrNull { it.id.value == id } }.ifEmpty { all }
+        if (words.isEmpty()) base else base.filter { com.aura.tv.ui.common.SearchText.matches(searchable[it.id.value].orEmpty(), words) }
     }
     var selected by remember { mutableStateOf(all.first()) }
+    // Recherche : le panneau de droite montre la première chaîne trouvée.
+    LaunchedEffect(sorted) { if (sorted.isNotEmpty() && selected !in sorted) selected = sorted.first() }
     val entry = rememberEntryFocus("live", LocalAllowFocusGrab.current)
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -175,9 +181,25 @@ fun LiveContent(channels: List<Channel>, navigator: AuraNavigator) {
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxSize()) {
+              Column(Modifier.width(420.dp).fillMaxHeight()) {
+                com.aura.tv.ui.common.TvSearchField(
+                    query = query,
+                    onQueryChange = { query = it },
+                    placeholder = "Chaîne ou numéro",
+                    tag = "liveSearch",
+                    width = 420.dp - AuraTvMetrics.SafeHorizontal - 12.dp,
+                    modifier = Modifier.padding(start = AuraTvMetrics.SafeHorizontal, top = 4.dp, bottom = 10.dp),
+                )
+                if (sorted.isEmpty()) {
+                    Text(
+                        "Aucune chaîne ne correspond à « ${query.trim()} ».",
+                        style = AuraTheme.type.body, color = AuraColors.OnSurfaceMuted,
+                        modifier = Modifier.padding(start = AuraTvMetrics.SafeHorizontal, end = 12.dp, top = 8.dp).testTag("liveNoResult"),
+                    )
+                }
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.width(420.dp).fillMaxHeight().focusRestorer().testTag("channelList"),
+                    modifier = Modifier.fillMaxWidth().weight(1f).focusRestorer().testTag("channelList"),
                     contentPadding = PaddingValues(start = AuraTvMetrics.SafeHorizontal, end = 12.dp, top = 4.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -205,6 +227,7 @@ fun LiveContent(channels: List<Channel>, navigator: AuraNavigator) {
                         )
                     }
                 }
+              }
                 ProgramPanel(selected, favorite = selected.id.value in favoriteIds, canFavorite = prefs != null, modifier = Modifier.weight(1f).padding(start = 24.dp, end = AuraTvMetrics.SafeHorizontal, top = 4.dp))
             }
         }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
@@ -78,17 +79,32 @@ fun BrowseGrid(kind: BrowseKind, items: List<MediaItem>, navigator: AuraNavigato
     val genres = listOf(ALL) + byPlatform.flatMap { it.genres }.groupingBy { it }.eachCount()
         .entries.sortedByDescending { it.value }.map { it.key }
     if (genre !in genres) genre = ALL
-    val shown = if (genre == ALL) byPlatform else byPlatform.filter { genre in it.genres }
+    var query by rememberSaveable(kind) { mutableStateOf("") }
+    // Titres normalisés une fois par catalogue : la frappe reste fluide même avec 100 000 titres.
+    val searchable = androidx.compose.runtime.remember(items) {
+        items.associate { it.id.value to com.aura.tv.ui.common.SearchText.normalize(it.title) }
+    }
+    val words = com.aura.tv.ui.common.SearchText.words(query)
+    val shown = (if (genre == ALL) byPlatform else byPlatform.filter { genre in it.genres })
+        .let { list -> if (words.isEmpty()) list else list.filter { com.aura.tv.ui.common.SearchText.matches(searchable[it.id.value].orEmpty(), words) } }
     val entry = rememberEntryFocus("browse.$kind", LocalAllowFocusGrab.current)
 
     Column(Modifier.fillMaxSize().padding(top = TopBarHeight + 16.dp)) {
-        Row(Modifier.padding(horizontal = AuraTvMetrics.SafeHorizontal), verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = AuraTvMetrics.SafeHorizontal), verticalAlignment = Alignment.CenterVertically) {
             Text(kind.title, style = AuraTheme.type.headline)
             Text(
-                "${shown.size} ${if (kind == BrowseKind.MOVIES) "films" else "séries"}",
+                if (words.isEmpty()) "${shown.size} ${if (kind == BrowseKind.MOVIES) "films" else "séries"}"
+                else "${shown.size} résultat${if (shown.size > 1) "s" else ""}",
                 style = AuraTheme.type.label,
                 color = AuraColors.OnSurfaceMuted,
-                modifier = Modifier.padding(start = 14.dp, bottom = 6.dp),
+                modifier = Modifier.padding(start = 14.dp, top = 10.dp).testTag("browseCount"),
+            )
+            Spacer(Modifier.weight(1f))
+            com.aura.tv.ui.common.TvSearchField(
+                query = query,
+                onQueryChange = { query = it },
+                placeholder = if (kind == BrowseKind.MOVIES) "Rechercher un film" else "Rechercher une série",
+                tag = "browseSearch",
             )
         }
         Spacer(Modifier.height(14.dp))
@@ -123,6 +139,13 @@ fun BrowseGrid(kind: BrowseKind, items: List<MediaItem>, navigator: AuraNavigato
             }
         }
         Spacer(Modifier.height(20.dp))
+        if (shown.isEmpty() && words.isNotEmpty()) {
+            Text(
+                "Aucun${if (kind == BrowseKind.MOVIES) " film" else "e série"} ne correspond à « ${query.trim()} ».",
+                style = AuraTheme.type.body, color = AuraColors.OnSurfaceMuted,
+                modifier = Modifier.padding(horizontal = AuraTvMetrics.SafeHorizontal).testTag("browseNoResult"),
+            )
+        }
         LazyVerticalGrid(
             columns = GridCells.Fixed(6),
             modifier = Modifier.focusRestorer().testTag("browseGrid"),

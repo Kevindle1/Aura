@@ -6,10 +6,10 @@ import android.media.MediaPlayer
 import com.aura.tv.R
 
 /** Son joué à l'ouverture d'AURA. Choix mémorisé sur l'appareil (Réglages › Lecture et son). */
-enum class IntroSound(val label: String, val description: String) {
-    FUN("Prout", "Le « ta-dam » d'AURA, version prout."),
-    ELEGANT("Élégant", "Un coup feutré et un accord qui s'ouvre."),
-    OFF("Muet", "L'animation sans le son."),
+enum class IntroSound(val label: String, val description: String, val cues: IntroCues) {
+    ELEGANT("Élégant", "Un coup feutré et un accord qui s'ouvre.", IntroCues(tick = 0, bloom = 250, sheen = 1_250)),
+    FUN("Prout", "Le « ta-dam » d'AURA, version prout.", IntroCues(tick = 50, bloom = 420, sheen = 1_620)),
+    OFF("Muet", "L'animation sans le son.", IntroCues(tick = 0, bloom = 250, sheen = 1_250)),
     ;
 
     val raw: Int? get() = when (this) {
@@ -19,12 +19,15 @@ enum class IntroSound(val label: String, val description: String) {
     }
 }
 
+/** Instants (ms) où l'animation suit le son : éclat, ouverture du halo, reflet sur le logo. */
+data class IntroCues(val tick: Int, val bloom: Int, val sheen: Int)
+
 /** Préférences de l'ouverture : son choisi et animation affichée ou non. */
 class IntroPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("aura_intro", Context.MODE_PRIVATE)
 
     var sound: IntroSound
-        get() = prefs.getString(KEY_SOUND, null)?.let { runCatching { IntroSound.valueOf(it) }.getOrNull() } ?: IntroSound.FUN
+        get() = prefs.getString(KEY_SOUND, null)?.let { runCatching { IntroSound.valueOf(it) }.getOrNull() } ?: IntroSound.ELEGANT
         set(value) = prefs.edit().putString(KEY_SOUND, value.name).apply()
 
     var enabled: Boolean
