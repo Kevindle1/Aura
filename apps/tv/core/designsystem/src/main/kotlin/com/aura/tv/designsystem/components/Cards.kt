@@ -276,3 +276,81 @@ fun AuraChip(
         }
     }
 }
+
+/**
+ * Carte de chaîne du carrousel de l'accueil (façon box opérateur) : le logo sur fond neutre,
+ * le numéro et le programme en cours dessous. Sans logo, le nom de la chaîne en tient lieu.
+ */
+@Composable
+fun ChannelLogoCard(
+    number: Int,
+    name: String,
+    logo: ImageRef?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    program: String? = null,
+    progress: Float? = null,
+    onFocused: () -> Unit = {},
+) {
+    var focused by remember { mutableStateOf(false) }
+    val width = 200.dp
+    Column(modifier.width(width)) {
+        Surface(
+            onClick = onClick,
+            modifier = Modifier
+                .width(width)
+                .height(112.dp)
+                .onFocusChanged {
+                    focused = it.isFocused
+                    if (it.isFocused) onFocused()
+                },
+            shape = ClickableSurfaceDefaults.shape(CardShape),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = AuraTvMetrics.FocusScaleFloat),
+            border = focusBorder(),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = AuraColors.SurfaceRaised,
+                focusedContainerColor = AuraColors.OnSurface,
+                pressedContainerColor = AuraColors.OnSurface,
+                contentColor = AuraColors.OnSurface,
+                focusedContentColor = AuraColors.Background,
+            ),
+        ) {
+            val nameFallback: @Composable () -> Unit = {
+                Box(Modifier.fillMaxSize().padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        name,
+                        style = AuraTheme.type.title,
+                        color = androidx.tv.material3.LocalContentColor.current,
+                        maxLines = 2,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (logo != null) {
+                AuraImage(
+                    ref = logo,
+                    contentDescription = name,
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 18.dp),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    fallback = nameFallback,
+                )
+            } else nameFallback()
+            if (progress != null) {
+                ProgressLine(
+                    fraction = progress,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth(),
+                    height = 2.dp,
+                    track = (if (focused) AuraColors.Background else AuraColors.OnSurface).copy(alpha = 0.18f),
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        SingleLineText(
+            "$number  ·  $name",
+            AuraTheme.type.label,
+            color = if (focused) AuraColors.OnSurface else AuraColors.OnSurface.copy(alpha = 0.82f),
+        )
+        if (program != null) SingleLineText(program, AuraTheme.type.label, color = AuraColors.OnSurfaceMuted)
+    }
+}

@@ -20,6 +20,7 @@ import com.aura.tv.model.Season
 import com.aura.tv.model.Series
 import com.aura.tv.model.WatchProgress
 import com.aura.tv.model.platformsSection
+import com.aura.tv.model.discoveryRows
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -377,11 +378,14 @@ class SourcesCatalog(
         return HomeContent(
             featured = recent.filter { it.backdrop != null }.take(5),
             isDemo = false,
+            // Façon box opérateur : les chaînes d'abord, puis la reprise, les recommandations du
+            // profil et les nouveautés de chaque plateforme.
             sections = listOf(
+                HomeSection(HomeSectionKind.LIVE, "Chaînes", live.take(LIVE_LIMIT).map { HomeTile.Live(it) }),
                 HomeSection(HomeSectionKind.CONTINUE_WATCHING, "Reprendre la lecture", resume),
+            ) + discoveryRows(all, progressMap, favs, CatalogIndex::seriesIdOfEpisode, ROW_LIMIT) + listOf(
                 // Sans film ni série, la carte « Catalogue complet » serait vide : pas de rangée.
                 if (all.isEmpty()) HomeSection(HomeSectionKind.PLATFORMS, "Plateformes", emptyList()) else platformsSection(all),
-                HomeSection(HomeSectionKind.LIVE, "En direct", live.take(ROW_LIMIT).map { HomeTile.Live(it) }),
                 HomeSection(HomeSectionKind.RECENTLY_ADDED, "Derniers ajouts", recent.take(ROW_LIMIT).map { HomeTile.Poster(it) }),
                 HomeSection(HomeSectionKind.FAVORITES, "Ma liste", all.filter { it.id in favs }.map { HomeTile.Poster(it) }),
                 HomeSection(HomeSectionKind.MY_MOVIES, "Mes films", index.movies.take(ROW_LIMIT).map { HomeTile.Poster(it) }),
@@ -433,6 +437,8 @@ class SourcesCatalog(
 
     companion object {
         const val ROW_LIMIT = 40
+        /** Carrousel des chaînes de l'accueil (rangée paresseuse : seules les cartes visibles sont dessinées). */
+        const val LIVE_LIMIT = 300
         const val SEARCH_LIMIT = 120
     }
 }

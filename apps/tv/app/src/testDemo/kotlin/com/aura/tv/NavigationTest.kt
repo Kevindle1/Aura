@@ -48,14 +48,15 @@ class NavigationTest {
         // Focus initial : bouton « Lecture » de la mise en avant.
         compose.onNode(hasTestTag("heroPlay")).assertIsFocused()
 
+        // Façon box opérateur : les chaînes juste sous la mise en avant.
+        press(Key.DirectionDown)
+        assertFocusInside("row_LIVE")
+
         press(Key.DirectionDown)
         assertFocusInside("row_CONTINUE_WATCHING")
 
         press(Key.DirectionDown)
-        assertFocusInside("row_PLATFORMS")
-
-        press(Key.DirectionDown)
-        assertFocusInside("row_RECENTLY_ADDED")
+        assertFocusInside("row_FOR_YOU")
 
         press(Key.DirectionUp)
         press(Key.DirectionUp)
@@ -73,6 +74,7 @@ class NavigationTest {
         // Accueil chargé (catalogue lu en tâche de fond) avant de naviguer.
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("heroPlay")).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
+        press(Key.DirectionDown)
         press(Key.DirectionDown)
         press(Key.DirectionCenter)
         // Tuile la plus récente : Caminandes S1É2 (mise à jour il y a 30 min).
@@ -92,8 +94,8 @@ class NavigationTest {
         val container = testContainer()
         compose.setContent { AuraTestHarness(container) { ShellScreen(nav.navigator) } }
         compose.waitForIdle()
-        press(Key.DirectionDown)
-        press(Key.DirectionDown)
+        // Les cartes plateformes viennent après les rangées personnalisées.
+        repeat(12) { if (compose.onAllNodes(hasTestTag("platform_aura") and isFocused()).fetchSemanticsNodes().isEmpty()) press(Key.DirectionDown) }
         compose.onNode(hasTestTag("platform_aura")).assertIsFocused()
         press(Key.DirectionCenter)
         assertEquals("platform:aura", nav.events.last())

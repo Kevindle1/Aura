@@ -17,6 +17,7 @@ import com.aura.tv.model.MediaItem
 import com.aura.tv.model.Movie
 import com.aura.tv.model.Platform
 import com.aura.tv.model.platformsSection
+import com.aura.tv.model.discoveryRows
 import com.aura.tv.model.ProgressRepository
 import com.aura.tv.model.Program
 import com.aura.tv.model.Season
@@ -167,11 +168,12 @@ class DemoCatalog(
             featured = listOf(movies.first { it.id.value == "demo:movie:cosmos" }),
             isDemo = true,
             sections = listOf(
+                HomeSection(HomeSectionKind.LIVE, "Chaînes", channels.map { HomeTile.Live(it) }),
                 HomeSection(HomeSectionKind.CONTINUE_WATCHING, "Reprendre la lecture", resume),
+            ) + discoveryRows(all, progressMap, favs, seriesOf = { id -> allEpisodes.firstOrNull { it.id == id }?.seriesId }) + listOf(
                 platformsSection(all),
                 HomeSection(HomeSectionKind.RECENTLY_ADDED, "Derniers ajouts", movies.sortedByDescending { it.year }.take(8).map { HomeTile.Poster(it) }),
                 HomeSection(HomeSectionKind.SERIES_IN_PROGRESS, "Séries en cours", seriesInProgress.map { HomeTile.Poster(it) }),
-                HomeSection(HomeSectionKind.LIVE, "En direct", channels.take(6).map { HomeTile.Live(it) }),
                 HomeSection(HomeSectionKind.FAVORITES, "Ma liste", all.filter { it.id in favs }.map { HomeTile.Poster(it) }),
                 HomeSection(HomeSectionKind.MY_MOVIES, "Mes films", movies.sortedBy { it.title }.map { HomeTile.Poster(it) }),
                 HomeSection(HomeSectionKind.MY_SERIES, "Mes séries", series.map { HomeTile.Poster(it) }),

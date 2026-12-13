@@ -30,6 +30,7 @@ import com.aura.tv.model.Platform
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.onNodeWithTag
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -62,7 +63,7 @@ class ScreenshotTest {
 
     @Test fun home_continue_watching_row() {
         shell(ShellTab.HOME)
-        compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        repeat(2) { compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }; compose.waitForIdle() }
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
         shot("02_home_continue_row")
@@ -70,11 +71,29 @@ class ScreenshotTest {
 
     @Test fun home_scrolled_to_live_row() {
         shell(ShellTab.HOME)
-        repeat(5) { compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }; compose.waitForIdle() }
+        // Carrousel des chaînes, première rangée sous la mise en avant (façon box opérateur).
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        compose.waitForIdle()
         compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
         shot("03_home_live_row")
+    }
+
+    @Test fun home_for_you_row() {
+        shell(ShellTab.HOME)
+        repeat(3) { compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }; compose.waitForIdle() }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        shot("46_home_for_you")
+    }
+
+    @Test fun home_platform_news_row() {
+        shell(ShellTab.HOME)
+        repeat(4) { compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }; compose.waitForIdle() }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        shot("47_home_platform_news")
     }
 
     @Test fun movies_grid() {
@@ -148,7 +167,10 @@ class ScreenshotTest {
 
     @Test fun home_platforms_row() {
         shell(ShellTab.HOME)
-        press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionRight))
+        repeat(12) {
+            if (compose.onAllNodes(androidx.compose.ui.test.hasTestTag("platform_aura") and androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isEmpty()) press(listOf(Key.DirectionDown))
+        }
+        press(listOf(Key.DirectionRight))
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
         shot("10_home_platforms")

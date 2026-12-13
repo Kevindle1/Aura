@@ -58,6 +58,8 @@ import com.aura.tv.designsystem.components.AuraButton
 import com.aura.tv.designsystem.components.AuraCatalogCard
 import com.aura.tv.designsystem.components.PlatformCard
 import com.aura.tv.designsystem.components.LandscapeCard
+import com.aura.tv.designsystem.components.ChannelLogoCard
+import com.aura.tv.model.HomeSectionKind
 import com.aura.tv.designsystem.components.PosterCard
 import com.aura.tv.designsystem.components.SectionTitle
 import com.aura.tv.model.Formatting
@@ -348,7 +350,19 @@ private fun HomeRow(
                                 PlatformCard(platform, onClick = { onOpen(tile) }, onFocused = { onFocus(tile) }, modifier = tileModifier.testTag("platform_${platform.id}"))
                             }
                         }
-                        is HomeTile.Live -> {
+                        is HomeTile.Live -> if (section.kind == HomeSectionKind.LIVE) {
+                            val program = tile.channel.currentProgram(now)
+                            ChannelLogoCard(
+                                number = tile.channel.number,
+                                name = tile.channel.name,
+                                logo = tile.channel.logo,
+                                program = program?.title,
+                                progress = program?.progress(now),
+                                onClick = { onOpen(tile) },
+                                onFocused = { onFocus(tile) },
+                                modifier = tileModifier.testTag("homeChannel_${tile.channel.number}"),
+                            )
+                        } else {
                             val program = tile.channel.currentProgram(now)
                             LandscapeCard(
                                 title = program?.title ?: tile.channel.name,

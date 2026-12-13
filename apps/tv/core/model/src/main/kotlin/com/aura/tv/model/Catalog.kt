@@ -9,6 +9,9 @@ enum class HomeSectionKind {
 
     /** Rangées des pages plateforme / catalogue complet. */
     GENRE, ON_PLATFORM,
+
+    /** Recommandations du profil (suite de saga, acteurs, genres) et « Avec <acteur> ». */
+    FOR_YOU, WITH_ACTOR,
 }
 
 sealed interface HomeTile {

@@ -49,3 +49,28 @@ fun platformsSection(items: List<MediaItem>): HomeSection {
     val present = Platform.entries.filter { p -> items.any { p in it.platforms } }
     return HomeSection(HomeSectionKind.PLATFORMS, "Plateformes", listOf(entry(null)) + present.map(::entry))
 }
+
+/**
+ * Rangées personnalisées de l'accueil, dans l'ordre : « Pour vous », les nouveautés de chaque
+ * plateforme présente (Netflix, Disney+…), puis « Avec <acteur> ». Calculées pour le profil actif.
+ */
+fun discoveryRows(
+    all: List<MediaItem>,
+    progress: Map<MediaId, WatchProgress>,
+    favorites: Set<MediaId>,
+    seriesOf: (MediaId) -> MediaId? = { null },
+    rowLimit: Int = 40,
+): List<HomeSection> = buildList {
+    val forYou = Recommendations.forYou(all, progress, favorites, seriesOf, rowLimit)
+    add(HomeSection(HomeSectionKind.FOR_YOU, "Pour vous", forYou.map { HomeTile.Poster(it.item) }))
+    Platform.entries.forEach { p ->
+        val onP = all.onPlatform(p)
+        if (onP.isNotEmpty()) {
+            val latest = onP.sortedWith(compareByDescending<MediaItem> { it.addedAtMillis ?: 0L }.thenByDescending { it.latestYear }).take(rowLimit)
+            add(HomeSection(HomeSectionKind.ON_PLATFORM, "Nouveautés ${p.label}", latest.map { HomeTile.Poster(it) }, id = "new:${p.id}"))
+        }
+    }
+    Recommendations.withActor(all, progress, favorites, seriesOf)?.let { (actor, titles) ->
+        add(HomeSection(HomeSectionKind.WITH_ACTOR, "Avec $actor", titles.take(rowLimit).map { HomeTile.Poster(it) }))
+    }
+}.filter { it.tiles.isNotEmpty() }

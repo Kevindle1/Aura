@@ -314,9 +314,9 @@ class FeaturesUiTest {
         val container = prodLikeContainer()
         runBlocking { container.sources!!.add(SourceDraft(SourceType.M3U, "Chaînes", server.url("/channels.m3u").toString())) }
         show(container) { ShellScreen(nav.navigator, initialTab = ShellTab.HOME) }
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText("En direct")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Chaînes")).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(0, compose.onAllNodes(hasText("Plateformes")).fetchSemanticsNodes().size)
-        val rowTop = compose.onNodeWithText("En direct").fetchSemanticsNode().boundsInRoot.top
+        val rowTop = compose.onNodeWithText("Chaînes").fetchSemanticsNode().boundsInRoot.top
         val barBottom = compose.onNodeWithTag("topTabs").fetchSemanticsNode().boundsInRoot.bottom
         assertTrue("rangée sous la barre ($rowTop > $barBottom)", rowTop > barBottom)
         shot("35_home_channels_only")

@@ -115,7 +115,7 @@ class ManagerAndCatalogTest {
 
         val home = catalog.home().first()
         assertFalse(home.isDemo)
-        assertTrue(home.sections.any { it.title == "En direct" })
+        assertTrue(home.sections.any { it.title == "Chaînes" })
         // Identifiants stables d'une lecture à l'autre.
         assertEquals(CatalogIndex.mediaId("aaa", "m", "k"), CatalogIndex.mediaId("aaa", "m", "k"))
         assertFalse(CatalogIndex.mediaId("aaa", "m", "k") == MediaId("x"))
