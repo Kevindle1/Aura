@@ -160,6 +160,10 @@ class SourcesUiTest {
         )
         assertEquals(server.url("/live/1.ts").toString(), runBlocking { container.catalog.playbackUri(channels[0].id) })
 
+        // Le guide se charge en arrière-plan après l'ajout : on attend qu'il soit terminé.
+        compose.waitUntil(15_000) {
+            container.sources!!.sources.value.single().status == com.aura.tv.sources.SourceState.Status.READY
+        }
         show(container) { ShellScreen(nav.navigator, initialTab = ShellTab.SETTINGS) }
         compose.onNode(hasText("Prête", substring = true)).assertIsDisplayed()
         compose.onNode(hasText("Salon")).assertIsDisplayed()
