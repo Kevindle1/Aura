@@ -250,7 +250,7 @@ private fun CompatibleSources(alpha: Float, modifier: Modifier = Modifier) {
  * lumière diagonal et vignette. Tout est dessiné en dégradés : léger pour le GPU d'un téléviseur.
  */
 @Composable
-private fun AuroraBackground(modifier: Modifier = Modifier) {
+internal fun AuroraBackground(modifier: Modifier = Modifier) {
     val clock by rememberInfiniteTransition(label = "aurora").animateFloat(
         0f, 1f, infiniteRepeatable(tween(40_000, easing = LinearEasing), RepeatMode.Restart), label = "t",
     )

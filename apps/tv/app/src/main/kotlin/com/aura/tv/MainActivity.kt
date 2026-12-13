@@ -12,7 +12,7 @@ class MainActivity : ComponentActivity() {
         val container = (application as AuraApplication).container
         setContent {
             AuraTheme {
-                AuraApp(container)
+                AuraApp(container, showIntro = savedInstanceState == null)
             }
         }
     }

@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onRoot
 import com.aura.tv.ui.settings.UpdateController
 import androidx.compose.ui.test.assertIsFocused
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import com.aura.tv.sources.SourcesCatalog
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
@@ -159,6 +160,29 @@ class FeaturesUiTest {
     }
 
     /** Régression vue sur la Philips : sans source, l'accueil affichait une rangée « Plateformes » vide sous la barre. */
+    @Test fun introPlaysThenOpensTheApp() {
+        val container = testContainer()
+        var finished = false
+        compose.mainClock.autoAdvance = false
+        show(container) { com.aura.tv.ui.intro.IntroScreen(com.aura.tv.ui.intro.IntroSound.OFF, onFinished = { finished = true }, playSound = false) }
+        compose.mainClock.advanceTimeBy(1_750)
+        compose.onNodeWithTag("introWordmark").assertIsDisplayed()
+        shot("37_intro")
+        assertFalse(finished)
+        compose.mainClock.advanceTimeBy(1_200)
+        compose.waitForIdle()
+        assertTrue("l'ouverture laisse place à l'application", finished)
+    }
+
+    @Test fun introCanBeSkippedWithTheRemote() {
+        val container = testContainer()
+        var finished = false
+        show(container) { com.aura.tv.ui.intro.IntroScreen(com.aura.tv.ui.intro.IntroSound.OFF, onFinished = { finished = true }, playSound = false) }
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        assertTrue(finished)
+    }
+
     @Test fun prodFirstLaunchShowsWelcome() {
         val container = prodLikeContainer()
         show(container) { ShellScreen(nav.navigator, initialTab = ShellTab.HOME) }

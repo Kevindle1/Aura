@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.aura.tv.ui.shell.LocalNow
@@ -69,8 +70,18 @@ class AuraNavigator(
     val openCategories: () -> Unit = {},
 )
 
+/**
+ * @param showIntro ouverture animée (lancement à froid seulement ; désactivée dans les tests).
+ */
 @Composable
-fun AuraApp(container: AppContainer) {
+fun AuraApp(container: AppContainer, showIntro: Boolean = false) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val introPrefs = androidx.compose.runtime.remember { com.aura.tv.ui.intro.IntroPrefs(context) }
+    var intro by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(showIntro && introPrefs.enabled) }
+    if (intro) {
+        com.aura.tv.ui.intro.IntroScreen(introPrefs.sound, onFinished = { intro = false })
+        return
+    }
     val nav = rememberNavController()
     val navigator = AuraNavigator(
         openMovie = { nav.navigate(Routes.movie(it)) },
