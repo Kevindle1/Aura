@@ -19,6 +19,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import org.junit.Assert.assertTrue
+import com.aura.tv.sources.SourcesCatalog
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -73,6 +76,10 @@ class FeaturesUiTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse = when (request.url.encodedPath) {
                 "/list.m3u" -> MockResponse.Builder().code(200).body(playlist()).build()
+                "/channels.m3u" -> MockResponse.Builder().code(200).body(
+                    "#EXTM3U\n#EXTINF:-1 group-title=\"FR | GÉNÉRALISTES\",TF1 HD\n${server.url("/live/1.ts")}\n" +
+                        "#EXTINF:-1 group-title=\"FR | GÉNÉRALISTES\",France 2\n${server.url("/live/2.ts")}\n",
+                ).build()
                 "/guide.xml" -> MockResponse.Builder().code(200).body(SourcesUiTest.GUIDE).build()
                 "/update.json" -> MockResponse.Builder().code(200).body(
                     """{"versionCode":300,"versionName":"0.3.0","apkUrl":"${server.url("/aura.apk")}","sha256":"${"a".repeat(64)}","size":3100000,
@@ -134,6 +141,36 @@ class FeaturesUiTest {
         val container = testContainer()
         runBlocking { container.sources!!.add(SourceDraft(SourceType.M3U, "Salon", server.url("/list.m3u").toString())) }
         return container
+    }
+
+    /** Comme la variante prod : catalogue des sources sans démonstration de repli. */
+    private fun prodLikeContainer(): AppContainer {
+        val base = testContainer()
+        val catalog = SourcesCatalog(base.sources!!, base.progress, base.favorites, base.channelPlan, parental = base.parental, prefs = base.catalogPrefs)
+        return AppContainer(catalog, base.progress, base.favorites, base.sources, base.channelPlan, base.parental, base.catalogPrefs)
+    }
+
+    /** Régression vue sur la Philips : sans source, l'accueil affichait une rangée « Plateformes » vide sous la barre. */
+    @Test fun prodFirstLaunchShowsWelcome() {
+        val container = prodLikeContainer()
+        show(container) { ShellScreen(nav.navigator, initialTab = ShellTab.HOME) }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("emptyAction")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Bienvenue dans AURA").assertIsDisplayed()
+        assertEquals(0, compose.onAllNodes(hasText("Catalogue complet", substring = true)).fetchSemanticsNodes().size)
+        shot("34_prod_first_launch")
+    }
+
+    /** Source avec seulement des chaînes : pas de « À la une », les rangées commencent sous la barre d'onglets. */
+    @Test fun channelsOnlySourceRowsStartBelowTopBar() {
+        val container = prodLikeContainer()
+        runBlocking { container.sources!!.add(SourceDraft(SourceType.M3U, "Chaînes", server.url("/channels.m3u").toString())) }
+        show(container) { ShellScreen(nav.navigator, initialTab = ShellTab.HOME) }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("En direct")).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(0, compose.onAllNodes(hasText("Plateformes")).fetchSemanticsNodes().size)
+        val rowTop = compose.onNodeWithText("En direct").fetchSemanticsNode().boundsInRoot.top
+        val barBottom = compose.onNodeWithTag("topTabs").fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue("rangée sous la barre ($rowTop > $barBottom)", rowTop > barBottom)
+        shot("35_home_channels_only")
     }
 
     @Test fun hideCountriesAndCategories() {

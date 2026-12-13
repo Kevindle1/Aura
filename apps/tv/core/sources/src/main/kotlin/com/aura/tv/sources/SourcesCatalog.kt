@@ -379,7 +379,8 @@ class SourcesCatalog(
             isDemo = false,
             sections = listOf(
                 HomeSection(HomeSectionKind.CONTINUE_WATCHING, "Reprendre la lecture", resume),
-                platformsSection(all),
+                // Sans film ni série, la carte « Catalogue complet » serait vide : pas de rangée.
+                if (all.isEmpty()) HomeSection(HomeSectionKind.PLATFORMS, "Plateformes", emptyList()) else platformsSection(all),
                 HomeSection(HomeSectionKind.LIVE, "En direct", live.take(ROW_LIMIT).map { HomeTile.Live(it) }),
                 HomeSection(HomeSectionKind.RECENTLY_ADDED, "Derniers ajouts", recent.take(ROW_LIMIT).map { HomeTile.Poster(it) }),
                 HomeSection(HomeSectionKind.FAVORITES, "Ma liste", all.filter { it.id in favs }.map { HomeTile.Poster(it) }),

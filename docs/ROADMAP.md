@@ -61,5 +61,7 @@ L'étape 1a (maquettes HTML) a été sautée à votre demande : la DA est évalu
 | Synchro automatique (> 12 h, au démarrage et au retour), progression d'import affichée, squelettes de chargement | Testée | `SourcesUiTest`, tests `core:sources` |
 | Mise à jour de l'app depuis Réglages (HTTPS + SHA-256 + même clé de signature) | Testée | `AppUpdaterTest` (APK falsifié refusé, HTTP refusé), capture 33 ; **installation réelle non vérifiée** ; adresse de publication **à choisir** |
 | Passe design (voile de la barre d'onglets, fonds ambiants, affiches de repli teintées, état vide avec action) | Implémentée | Captures 01–33 relues |
+| Installation sur la Philips (Downloader → Releases GitHub) et premier lancement | **Validée sur appareil réel** | 13/12/2026 : APK 0.2.2 signé installé et lancé ; défaut trouvé (accueil vide mal affiché sans source), corrigé en 0.2.3 avec tests de régression (captures 34–35) |
+| Publication automatique (release `tv-vX.Y.Z` → APK signé + `update.json`) | Testée | Release 0.2.2 : empreinte et signature vérifiées après téléchargement public |
 | Portails Stalker / MAG | Exclue | ADR 015 |
 | Tout ce qui précède sur la Philips | **Prévue** | Installation adb à faire |

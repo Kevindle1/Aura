@@ -117,7 +117,8 @@ fun HomeContentView(
     val featured = content.featured.firstOrNull()
     val featuredInfo = featured?.toFocusInfo(overline = featuredOverline)
     var focused by remember { mutableStateOf(featuredInfo) }
-    var heroHasFocus by remember { mutableStateOf(true) }
+    // Sans « À la une » (ex. source avec seulement des chaînes), les rangées commencent sous la zone d'info.
+    var heroHasFocus by remember { mutableStateOf(featured != null) }
     val entry = rememberEntryFocus(screenKey, LocalAllowFocusGrab.current)
     val listState = rememberLazyListState()
 
@@ -158,7 +159,7 @@ fun HomeContentView(
                     .fillMaxSize()
                     .fadeAbove(InfoAreaHeight, enabled = !heroHasFocus)
                     .testTag("homeRows"),
-                contentPadding = PaddingValues(bottom = 120.dp),
+                contentPadding = PaddingValues(top = if (featured == null) InfoAreaHeight else 0.dp, bottom = 120.dp),
                 verticalArrangement = Arrangement.spacedBy(AuraTvMetrics.RowGap),
             ) {
                 if (featured != null && featuredInfo != null) {
