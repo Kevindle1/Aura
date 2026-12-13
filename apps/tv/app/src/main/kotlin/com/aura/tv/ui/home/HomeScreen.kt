@@ -95,12 +95,15 @@ fun HomeScreen(navigator: AuraNavigator) {
     val state by vm.state.collectAsStateWithLifecycle()
     when (val s = state) {
         HomeUiState.Loading -> Unit
-        HomeUiState.Empty -> EmptyState(
-            title = "Bienvenue dans AURA",
-            message = "Ajoutez une source (M3U, Xtream Codes, Jellyfin ou Emby) dans Réglages pour retrouver vos films, séries et chaînes ici.",
-            actionLabel = if (container.sources != null) "Ajouter une source" else null,
-            onAction = navigator.openAddSource,
-        )
+        HomeUiState.Empty ->
+            if (container.sources != null) {
+                WelcomeScreen(onAddSource = navigator.openAddSource)
+            } else {
+                EmptyState(
+                    title = "Bienvenue dans AURA",
+                    message = "Ajoutez une source (M3U, Xtream Codes, Jellyfin ou Emby) dans Réglages pour retrouver vos films, séries et chaînes ici.",
+                )
+            }
         is HomeUiState.Ready -> HomeContentView(s.content, navigator)
     }
 }

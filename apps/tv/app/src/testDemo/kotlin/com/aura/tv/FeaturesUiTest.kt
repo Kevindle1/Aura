@@ -162,10 +162,14 @@ class FeaturesUiTest {
     @Test fun prodFirstLaunchShowsWelcome() {
         val container = prodLikeContainer()
         show(container) { ShellScreen(nav.navigator, initialTab = ShellTab.HOME) }
-        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("emptyAction")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Bienvenue dans AURA").assertIsDisplayed()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("welcome")).fetchSemanticsNodes().isNotEmpty() }
+        compose.mainClock.advanceTimeBy(3_000) // fin de la mise en scène d'ouverture
+        compose.onNodeWithTag("emptyAction").assertIsDisplayed().assertIsFocused()
+        compose.onNodeWithTag("wordmark").assertIsDisplayed()
         assertEquals(0, compose.onAllNodes(hasText("Catalogue complet", substring = true)).fetchSemanticsNodes().size)
         shot("34_prod_first_launch")
+        press("emptyAction")
+        assertEquals("addSource", nav.events.last())
     }
 
     /** Source avec seulement des chaînes : pas de « À la une », les rangées commencent sous la barre d'onglets. */
