@@ -1,0 +1,69 @@
+# AURA TV — Android TV / Google TV
+
+Application native Kotlin + Jetpack Compose for TV. **État : Étape 1b — prototype navigable.**
+
+## Modules
+
+| Module | Rôle |
+|---|---|
+| `:app` | Application : coque, écrans, lecteur Media3, navigation. Variantes `demo` et `prod`. |
+| `:core:model` | Modèles de domaine (Kotlin pur), contrats `CatalogRepository` / `ProgressRepository` / `FavoritesRepository`, formats d'affichage. |
+| `:core:designsystem` | Thème AURA, polices (Inter, Instrument Serif — OFL), jetons générés, composants focusables. |
+
+Les jetons `core/designsystem/.../AuraTokens.kt` sont **générés** depuis `packages/design-tokens/tokens.json` :
+`python3 scripts/gen-tokens.py` (depuis la racine du dépôt).
+
+## Variantes
+
+| Variante | Contenu | Identifiant |
+|---|---|---|
+| `demo` | Catalogue de démonstration **marqué « DÉMO »** à l'écran : films ouverts Blender (CC-BY), chaînes et grille **fictives**, un flux de démonstration (Big Buck Bunny). | `com.aura.tv.demo` |
+| `prod` | **Aucun contenu fictif** : états vides tant qu'aucune source n'est configurée (étape 3). | `com.aura.tv` |
+
+## Prérequis
+
+- JDK 17 ou plus récent (testé avec JDK 21)
+- Android SDK : plateforme `android-37.2`, build-tools 36
+- Gradle : fourni par le wrapper (`./gradlew`, Gradle 9.9.4)
+
+## Compiler
+
+```bash
+cd apps/tv
+./gradlew :app:assembleDemoDebug      # APK de démonstration → app/build/outputs/apk/demo/debug/
+./gradlew :app:assembleProdRelease    # APK prod minifié (R8), signé avec la clé de debug pour les tests
+```
+
+## Installer sur le téléviseur Philips
+
+1. Sur le téléviseur : **Paramètres › Système › À propos › Version** (ou *Build Android TV*) : appuyer 7 fois → options pour les développeurs.
+2. **Options pour les développeurs** : activer **Débogage USB** et **Débogage réseau / ADB sans fil** (le libellé varie selon le modèle).
+3. Depuis un ordinateur sur le même Wi-Fi :
+   ```bash
+   adb connect <ip-du-televiseur>:5555      # accepter la demande affichée sur la TV
+   adb install -r app-demo-debug.apk
+   ```
+   L'application apparaît dans la rangée des applications sous le nom **AURA Démo**.
+
+## Tests
+
+```bash
+./gradlew :core:model:test                    # logique pure (formats, progression, EPG)
+./gradlew :app:testDemoDebugUnitTest          # Robolectric : navigation D-pad, logique, captures
+./gradlew :app:recordRoborazziDemoDebug       # régénère les captures de référence dans app/screenshots/
+```
+
+Les captures (1920×1080 px) servent à la revue visuelle. **Elles ne remplacent pas la validation sur le
+téléviseur réel** : lisibilité à 3 m, fluidité, comportement de la télécommande.
+
+## Navigation à la télécommande
+
+| Touche | Effet |
+|---|---|
+| Croix directionnelle | Déplacement du focus ; les rangées défilent « à pivot » (le focus reste au même endroit) |
+| OK | Ouvrir / lancer |
+| Retour | Depuis le contenu : remonte à la barre d'onglets ; depuis la barre : quitte |
+| Lecteur : OK | Lecture / pause |
+| Lecteur : ◀ ▶ | −10 s / +10 s (barre de progression) |
+| Lecteur : ▼ | Boutons (pause, audio et sous-titres) |
+| Touches média | Lecture, pause, avance, retour rapides |

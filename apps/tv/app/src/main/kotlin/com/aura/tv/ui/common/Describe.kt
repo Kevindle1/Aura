@@ -1,0 +1,65 @@
+package com.aura.tv.ui.common
+
+import com.aura.tv.model.Channel
+import com.aura.tv.model.Formatting
+import com.aura.tv.model.HomeTile
+import com.aura.tv.model.ImageRef
+import com.aura.tv.model.MediaItem
+import com.aura.tv.model.Movie
+import com.aura.tv.model.Series
+import com.aura.tv.model.currentProgram
+import java.time.Instant
+import java.time.ZoneId
+
+/** Informations affichées dans le panneau « immersif » pour l'élément focalisé. */
+data class FocusInfo(
+    val key: String,
+    val overline: String?,
+    val title: String,
+    val meta: String,
+    val synopsis: String,
+    val backdrop: ImageRef?,
+)
+
+fun MediaItem.metaLine(): String = when (this) {
+    is Movie -> listOfNotNull(year.toString(), genres.take(2).joinToString(", ").ifEmpty { null }, Formatting.duration(durationMinutes).ifEmpty { null }, quality)
+        .joinToString("  ·  ")
+    is Series -> listOfNotNull(Formatting.years(firstYear, lastYear), genres.take(2).joinToString(", ").ifEmpty { null }, Formatting.seasons(seasons.size))
+        .joinToString("  ·  ")
+}
+
+fun localTime(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+    val t = Instant.ofEpochMilli(millis).atZone(zone).toLocalTime()
+    return Formatting.hourMinute(t.hour * 60 + t.minute)
+}
+
+fun MediaItem.toFocusInfo(overline: String? = null) =
+    FocusInfo(id.value, overline, title, metaLine(), synopsis, backdrop)
+
+fun Channel.toFocusInfo(now: Long): FocusInfo {
+    val p = currentProgram(now)
+    return FocusInfo(
+        key = id.value,
+        overline = "$number  ·  $name",
+        title = p?.title ?: name,
+        meta = p?.let { "${localTime(it.startMillis)} – ${localTime(it.endMillis)}  ·  En direct" } ?: "En direct",
+        synopsis = p?.synopsis.orEmpty(),
+        backdrop = p?.image,
+    )
+}
+
+fun HomeTile.toFocusInfo(now: Long): FocusInfo = when (this) {
+    is HomeTile.Poster -> item.toFocusInfo()
+    is HomeTile.Live -> channel.toFocusInfo(now)
+    is HomeTile.Resume -> {
+        val ep = episode
+        FocusInfo(
+            key = key,
+            overline = if (ep != null) ep.code else "Reprendre",
+            title = item.title,
+            meta = listOfNotNull(ep?.title, Formatting.remaining(progress.remainingMillis)).joinToString("  ·  "),
+            synopsis = ep?.synopsis ?: item.synopsis,
+            backdrop = item.backdrop,
+        )
+    }
+}

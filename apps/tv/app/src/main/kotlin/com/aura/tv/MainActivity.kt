@@ -1,0 +1,19 @@
+package com.aura.tv
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import com.aura.tv.designsystem.AuraTheme
+import com.aura.tv.ui.AuraApp
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val container = (application as AuraApplication).container
+        setContent {
+            AuraTheme {
+                AuraApp(container)
+            }
+        }
+    }
+}

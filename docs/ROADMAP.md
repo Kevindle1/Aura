@@ -19,3 +19,21 @@ Légende d'état (appliquée à chaque fonctionnalité) : **Prévue · En dével
 2. Maquettes HTML haute fidélité TV 1920×1080 : accueil, fiche film, fiche série, lecteur ; mobile : accueil, fiche, télécommande.
 3. Prototype Compose for TV avec ces écrans et contenus de démo libres de droits.
 4. Prototype Flutter.
+
+## État de l'étape 1b — prototype Compose TV (`apps/tv`, 13/12/2026)
+
+L'étape 1a (maquettes HTML) a été sautée à votre demande : la DA est évaluée directement sur le prototype TV.
+
+| Fonctionnalité | État | Preuve |
+|---|---|---|
+| Jetons de design générés (`tokens.json` → `AuraTokens.kt`) | Testée | Vérification en CI que le fichier généré est à jour |
+| Accueil immersif (à la une, reprise, rangées, direct, fond en fondu) | Testée | Captures 01–03, tests de navigation D-pad (Robolectric) |
+| Onglets Films / Séries (grille + genres) | Implémentée | Capture 04 |
+| Recherche (insensible aux accents) | Implémentée | Test logique ; pas de capture |
+| Direct (liste des chaînes + programme en cours / suivant) | Testée | Capture 05, test `ChannelTest` |
+| Fiche film (Reprendre / Depuis le début / Ma liste, suggestions) | Testée | Capture 06, test de navigation |
+| Fiche série (prochain épisode, saisons, épisodes) | Testée | Capture 07, test logique |
+| Lecteur Media3 (contrôles, ±10 s, pistes audio/sous-titres, format) | Implémentée | Capture 08 (contrôles seulement) ; **lecture réelle non vérifiée** |
+| Sauvegarde de la progression (toutes les 10 s + à la sortie) | Implémentée | Règle de fusion testée ; persistance en mémoire uniquement |
+| Variante `prod` sans contenu fictif (états vides) | Testée | Capture 09, `assembleProdRelease` |
+| Tout ce qui précède sur la Philips | **Prévue** | Installation adb à faire |

@@ -1,0 +1,32 @@
+# key	kind	film	source (chemin dans le dataset LittleNyima/blender-open-movies-media, ou "video:<s>" = frame de Big Buck Bunny)	crop (x,y,w,h en fraction, optionnel)
+poster_spring	poster	spring	Press/909_spring_poster_pillar_medium.jpg
+backdrop_spring	backdrop	spring	Press/894_spring_poster_frontal_medium.jpg	0,0.34,1,0.40
+poster_cosmos	poster	cosmos-laundromat	2015-05-29/Mathieu/2330_cosmos-laundromat-poster-franck.png
+backdrop_cosmos	backdrop	cosmos-laundromat	2015-05-22/Manu/1780_skeptical-franck-still.jpg
+poster_singularity	poster	singularity	Identity Progression/8568_poster_mockup-12b-render-1600p.png
+backdrop_singularity	backdrop	singularity	Env - Ice Belt/8016_banner_website-858p.jpg
+poster_wingit	poster	wing-it	Identity/6960_wingit_poster_05-6400p.jpg
+backdrop_wingit	backdrop	wing-it	Sets/Barn/6477_pet_projects_barn_lighting_v6-1080p.png
+poster_overgrown	poster	overgrown	Look Development/8691_poster_launch-v007.jpg
+backdrop_overgrown	backdrop	overgrown	Look Development/8691_poster_launch-v007.jpg	0,0.30,1,0.40
+poster_charge	poster	charge	Teaser poster design stages/5908_30_poster_announcement_heistv005_text.png
+backdrop_charge	backdrop	charge	Sets/Einar's hut/5930_060_einar_hut_render03.png
+poster_glasshalf	poster	glass-half	Production Files & Assets/192_glass_half_poster-6400p.png
+backdrop_glasshalf	backdrop	glass-half	2015_10_02/Beorn/Movie Stills/199_shot2-1-1080p.png
+poster_dweebs	poster	dailydweebs	Press/1050_dailydweebs_poster_large.png
+backdrop_dweebs	backdrop	dailydweebs	Press/1050_dailydweebs_poster_large.png	0,0.42,1,0.40
+backdrop_hero	backdrop	hero	Production Stills/1137_hero_ima01-858p.png
+backdrop_coffeerun	backdrop	coffee-run	Shading and Lighting/3312_vlcsnap-2020-04-14-11h03m16s301.png
+backdrop_spritefright	backdrop	sprite-fright	190_credits/5418_v01_credits_190_0050_lighting-858p.png
+poster_bbb	poster	big-buck-bunny	Press/272_big_big_buck_bunny.jpg
+backdrop_bbb	backdrop	big-buck-bunny	video:28
+poster_caminandes	poster	caminandes-3	Assets & Extra Files/2436_caminandes_poster_final.png
+backdrop_caminandes	backdrop	caminandes-3	#06 - Dec 11, 2015/Andy/2412_01_04_lighting.png	0,0,0.78,1
+still_caminandes_1	still	caminandes-3	#02 - Nov 13, 2015/Andy/2386_scene01_02.png
+still_caminandes_2	still	caminandes-3	#02 - Nov 13, 2015/Andy/2453_scene01_03.png
+still_caminandes_3	still	caminandes-3	#05 - Dec 04, 2015/Andy/4066_01_02_a.jpg	0,0,0.78,1
+poster_agent	poster	agent-327	Press/3131_poster_noir_hairdryer2.png	0.02,0,0.47,1
+backdrop_agent	backdrop	agent-327	#022 - 16 September, 2016/Andy/2969_03_barbershop_render_overshoulder-858p.png
+still_agent_1	still	agent-327	#022 - 16 September, 2016/Andy/3013_01_barbershop_render_agent-858p.png
+still_agent_2	still	agent-327	#032 - 02 December, 2016/Kjartan/2872_lair_01-1080p.png
+still_agent_3	still	agent-327	Press/3131_poster_noir_hairdryer2.png

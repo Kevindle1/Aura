@@ -1,0 +1,127 @@
+package com.aura.tv.ui.browse
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Text
+import com.aura.tv.designsystem.AuraColors
+import com.aura.tv.designsystem.AuraTheme
+import com.aura.tv.designsystem.AuraTvMetrics
+import com.aura.tv.designsystem.components.AuraChip
+import com.aura.tv.designsystem.components.PosterCard
+import com.aura.tv.model.MediaItem
+import com.aura.tv.model.Movie
+import com.aura.tv.model.Series
+import com.aura.tv.ui.AuraNavigator
+import com.aura.tv.ui.LocalAppContainer
+import com.aura.tv.ui.common.EmptyState
+import com.aura.tv.ui.common.rememberEntryFocus
+import com.aura.tv.ui.shell.LocalAllowFocusGrab
+import com.aura.tv.ui.shell.TopBarHeight
+
+enum class BrowseKind(val title: String, val emptyMessage: String) {
+    MOVIES("Films", "Vos films apparaîtront ici une fois une source ajoutée."),
+    SERIES("Séries", "Vos séries apparaîtront ici une fois une source ajoutée."),
+}
+
+private const val ALL = "Tout"
+
+@Composable
+fun BrowseScreen(kind: BrowseKind, navigator: AuraNavigator) {
+    val catalog = LocalAppContainer.current.catalog
+    val items by produceState<List<MediaItem>?>(null, kind) {
+        value = when (kind) {
+            BrowseKind.MOVIES -> catalog.movies()
+            BrowseKind.SERIES -> catalog.series()
+        }
+    }
+    val loaded = items ?: return
+    if (loaded.isEmpty()) {
+        EmptyState(kind.title, kind.emptyMessage)
+        return
+    }
+    BrowseGrid(kind, loaded, navigator)
+}
+
+@Composable
+fun BrowseGrid(kind: BrowseKind, items: List<MediaItem>, navigator: AuraNavigator) {
+    var genre by rememberSaveable(kind) { mutableStateOf(ALL) }
+    val genres = listOf(ALL) + items.flatMap { it.genres }.groupingBy { it }.eachCount()
+        .entries.sortedByDescending { it.value }.map { it.key }
+    val shown = if (genre == ALL) items else items.filter { genre in it.genres }
+    val entry = rememberEntryFocus("browse.$kind", LocalAllowFocusGrab.current)
+
+    Column(Modifier.fillMaxSize().padding(top = TopBarHeight + 16.dp)) {
+        Row(Modifier.padding(horizontal = AuraTvMetrics.SafeHorizontal), verticalAlignment = Alignment.Bottom) {
+            Text(kind.title, style = AuraTheme.type.headline)
+            Text(
+                "${shown.size} ${if (kind == BrowseKind.MOVIES) "films" else "séries"}",
+                style = AuraTheme.type.label,
+                color = AuraColors.OnSurfaceMuted,
+                modifier = Modifier.padding(start = 14.dp, bottom = 6.dp),
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        LazyRow(
+            modifier = Modifier.focusRestorer(),
+            contentPadding = PaddingValues(horizontal = AuraTvMetrics.SafeHorizontal),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(genres) { g ->
+                AuraChip(text = g, selected = g == genre, onClick = { genre = g })
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(6),
+            modifier = Modifier.focusRestorer().testTag("browseGrid"),
+            contentPadding = PaddingValues(start = AuraTvMetrics.SafeHorizontal, end = AuraTvMetrics.SafeHorizontal, top = 8.dp, bottom = 48.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(shown, key = { it.id.value }) { item ->
+                val first = item == shown.first()
+                PosterCard(
+                    title = item.title,
+                    subtitle = when (item) {
+                        is Movie -> item.year.toString()
+                        is Series -> "${item.firstYear}"
+                    },
+                    poster = item.poster,
+                    width = 124.dp,
+                    onClick = {
+                        when (item) {
+                            is Movie -> navigator.openMovie(item.id)
+                            is Series -> navigator.openSeries(item.id)
+                        }
+                    },
+                    modifier = with(entry) {
+                        (if (first) Modifier.focusRequester(entry.default) else Modifier).remembered(item.id.value)
+                    },
+                )
+            }
+        }
+    }
+}

@@ -1,0 +1,98 @@
+package com.aura.tv.ui
+
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.staticCompositionLocalOf
+import com.aura.tv.ui.shell.LocalNow
+import kotlinx.coroutines.delay
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.aura.tv.AppContainer
+import com.aura.tv.designsystem.AuraColors
+import com.aura.tv.designsystem.AuraMotion
+import com.aura.tv.model.MediaId
+import com.aura.tv.ui.detail.MovieDetailScreen
+import com.aura.tv.ui.detail.SeriesDetailScreen
+import com.aura.tv.ui.player.PlayerScreen
+import com.aura.tv.ui.shell.ShellScreen
+
+val LocalAppContainer = staticCompositionLocalOf<AppContainer> { error("AppContainer non fourni") }
+
+/** Routes de navigation. Les identifiants sont des [MediaId] internes, jamais des URL de source. */
+object Routes {
+    const val SHELL = "shell"
+    const val MOVIE = "movie/{id}"
+    const val SERIES = "series/{id}"
+    const val PLAYER = "player/{id}?resume={resume}"
+
+    fun movie(id: MediaId) = "movie/${id.value}"
+    fun series(id: MediaId) = "series/${id.value}"
+    fun player(id: MediaId, resume: Boolean) = "player/${id.value}?resume=$resume"
+}
+
+/** Actions de navigation partagées par les écrans. */
+class AuraNavigator(
+    val openMovie: (MediaId) -> Unit,
+    val openSeries: (MediaId) -> Unit,
+    val play: (MediaId, resume: Boolean) -> Unit,
+    val back: () -> Unit,
+)
+
+@Composable
+fun AuraApp(container: AppContainer) {
+    val nav = rememberNavController()
+    val navigator = AuraNavigator(
+        openMovie = { nav.navigate(Routes.movie(it)) },
+        openSeries = { nav.navigate(Routes.series(it)) },
+        play = { id, resume -> nav.navigate(Routes.player(id, resume)) },
+        back = { nav.popBackStack() },
+    )
+    val fade = tween<Float>(AuraMotion.StandardMillis)
+    // Horloge partagée (EPG, progression du direct) rafraîchie toutes les 30 s.
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(30_000)
+            value = System.currentTimeMillis()
+        }
+    }
+    CompositionLocalProvider(LocalAppContainer provides container, LocalNow provides now) {
+        NavHost(
+            navController = nav,
+            startDestination = Routes.SHELL,
+            modifier = Modifier.fillMaxSize().background(AuraColors.Background),
+            enterTransition = { fadeIn(fade) },
+            exitTransition = { fadeOut(fade) },
+            popEnterTransition = { fadeIn(fade) },
+            popExitTransition = { fadeOut(fade) },
+        ) {
+            composable(Routes.SHELL) { ShellScreen(navigator) }
+            composable(Routes.MOVIE) { entry ->
+                MovieDetailScreen(MediaId(entry.arguments?.getString("id").orEmpty()), navigator)
+            }
+            composable(Routes.SERIES) { entry ->
+                SeriesDetailScreen(MediaId(entry.arguments?.getString("id").orEmpty()), navigator)
+            }
+            composable(
+                Routes.PLAYER,
+                arguments = listOf(navArgument("resume") { type = NavType.BoolType; defaultValue = false }),
+            ) { entry ->
+                PlayerScreen(
+                    id = MediaId(entry.arguments?.getString("id").orEmpty()),
+                    resume = entry.arguments?.getBoolean("resume") ?: false,
+                    onExit = navigator.back,
+                )
+            }
+        }
+    }
+}

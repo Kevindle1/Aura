@@ -1,0 +1,36 @@
+name: AURA TV
+
+on:
+  push:
+    paths: ["apps/tv/**", "packages/design-tokens/**", ".github/workflows/tv.yml"]
+  pull_request:
+    paths: ["apps/tv/**", "packages/design-tokens/**", ".github/workflows/tv.yml"]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/tv
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+      - name: Plateforme Android 37.2
+        run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
+      - name: Jetons de design à jour
+        working-directory: .
+        run: |
+          python3 scripts/gen-tokens.py
+          git diff --exit-code apps/tv/core/designsystem/src/main/kotlin/com/aura/tv/designsystem/AuraTokens.kt
+      - name: Tests
+        run: ./gradlew :core:model:test :app:testDemoDebugUnitTest --no-configuration-cache
+      - name: APK
+        run: ./gradlew :app:assembleDemoDebug :app:assembleProdRelease --no-configuration-cache
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aura-tv-apk
+          path: apps/tv/app/build/outputs/apk/**/*.apk

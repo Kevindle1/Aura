@@ -11,3 +11,8 @@ Statuts : **Proposée** → Acceptée / Rejetée / Remplacée.
 | 005 | iOS : AVPlayer pour HLS/MP4 ; repli libmpv/VLCKit pour MPEG-TS/AC3 à décider à l'étape 4 après tests sur vos sources réelles | Proposée | Promettre une compatibilité universelle avec AVPlayer seul |
 | 006 | Sync par journal d'événements + règles de conflit par entité ; pas de Redis au départ | Proposée | CRDT complet (surdimensionné), Firebase/Supabase (SaaS) |
 | 007 | Jetons de design partagés (JSON → Kotlin/Dart générés) ; composants réimplémentés par plateforme | Proposée | Bibliothèque UI partagée (impossible entre Compose et Flutter) |
+| 008 | Deux saveurs Gradle `demo` / `prod` : les contenus de démo (marqués DÉMO, médias Blender CC-BY) n'existent que dans `demo` ; `prod` ne contient aucun contenu fictif | Acceptée (prototype) | Indicateur à l'exécution (le code et les images de démo seraient livrés en production) |
+| 009 | `compileSdk 37.2` (exigé par navigation 2.10 et Coil 3.7), `minSdk 26`, `targetSdk 36` | Acceptée (prototype) | Rétrograder navigation/Coil |
+| 010 | Miroir Google officiel de Maven Central déclaré avant `mavenCentral()` (limitation 429 de Maven Central depuis le conteneur) | Acceptée | Proxy Maven auto-hébergé |
+| 011 | Composants absents ou expérimentaux de tv-material (filtres, chips) réimplémentés dans `core/designsystem` | Acceptée | API expérimentales (`FilterChip`) susceptibles de changer |
+| 012 | Injection de dépendances manuelle (`AppContainer`) tant que le graphe reste petit ; Hilt réévalué à l'étape 3 | Acceptée (prototype) | Hilt dès le prototype (kapt/ksp, temps de build) |

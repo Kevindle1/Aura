@@ -17,8 +17,8 @@
 | Accent | `#244B3C` (fond) / `#547B64` (trait, progression) |
 
 Typographie : **Inter** (UI, licence OFL, chiffres tabulaires) — option titres : **Fraunces** ou **Instrument Serif** pour une touche cinématographique sur les titres de fiche uniquement (à trancher sur maquette).
-Échelle TV (lecture à 3 m, base 1080p) : Display 56 / Titre 36 / Sous-titre 24 / Corps 20 / Méta 18 — **jamais sous 18 px sur TV**. Mobile : 34 / 22 / 17 / 15 / 13.
-Marges TV : zone sûre 5 % (48 px horizontal, 27 px vertical) ; espacement entre rangées 40 px.
+Échelle TV (lecture à 3 m ; unités dp/sp du canevas Android TV 960×540, soit ×2 en pixels 1080p) : Display 52 / Titre 32 / Sous-titre 20 / Corps 16 / Libellé 14 / Surtitre 13 — **jamais sous 13 sp sur TV**. Mobile : 34 / 22 / 17 / 15 / 13.
+Marges TV : zone sûre 5 % (48 dp horizontal, 27 dp vertical) ; espacement entre rangées 32 dp.
 
 ### Focus TV (soin particulier)
 Élément focalisé : zoom 1.08, **liseré blanc cassé 2 px** décalé de 4 px, ombre portée douce, titre révélé sous l'affiche ; le backdrop plein écran se met à jour après 300 ms d'arrêt sur un élément (évite le scintillement en défilement rapide). Le focus est **mémorisé par rangée** au retour.
