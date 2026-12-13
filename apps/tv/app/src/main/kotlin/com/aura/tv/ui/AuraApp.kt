@@ -46,6 +46,7 @@ object Routes {
     const val GUIDE = "guide?channel={channel}"
     const val ADD_SOURCE = "sources/add"
     const val CATEGORIES = "settings/categories"
+    const val IMPORT = "sources/import/{id}"
 
     fun guide(channel: MediaId?) = "guide?channel=${channel?.value.orEmpty()}"
 
@@ -69,6 +70,8 @@ class AuraNavigator(
     /** Réglages : ajout d'une source (choix du type puis formulaire). */
     val openAddSource: () -> Unit = {},
     val openCategories: () -> Unit = {},
+    /** Choix des catégories importées d'une source (Xtream). */
+    val openImport: (String) -> Unit = {},
     /** « Qui regarde ? » (avatar de la barre du haut). */
     val switchProfile: () -> Unit = {},
 )
@@ -109,6 +112,7 @@ private fun AppContent(container: AppContainer, onSwitchProfile: () -> Unit) {
         openGuide = { nav.navigate(Routes.guide(it)) },
         openAddSource = { nav.navigate(Routes.ADD_SOURCE) },
         openCategories = { nav.navigate(Routes.CATEGORIES) },
+        openImport = { nav.navigate("sources/import/$it") },
         switchProfile = onSwitchProfile,
     )
     val fade = tween<Float>(AuraMotion.StandardMillis)
@@ -145,6 +149,9 @@ private fun AppContent(container: AppContainer, onSwitchProfile: () -> Unit) {
             }
             composable(Routes.ADD_SOURCE) { AddSourceScreen(onDone = { nav.popBackStack() }) }
             composable(Routes.CATEGORIES) { CategoriesScreen(onBack = { nav.popBackStack() }) }
+            composable(Routes.IMPORT) { entry ->
+                com.aura.tv.ui.settings.ImportScreen(entry.arguments?.getString("id").orEmpty(), onDone = { nav.popBackStack() })
+            }
             composable(Routes.PLATFORM) { entry ->
                 PlatformScreen(Platform.fromId(entry.arguments?.getString("id").orEmpty()), navigator)
             }

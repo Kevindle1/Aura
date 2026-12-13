@@ -68,7 +68,29 @@ data class SourceConfig(
     val createdAtMillis: Long = 0,
     /** Identifiant utilisateur Jellyfin/Emby (non secret). */
     val remoteUserId: String = "",
+    /** Catégories importées (Xtream). `null` : tout le catalogue du serveur. */
+    val selection: ImportSelection? = null,
 )
+
+/**
+ * Catégories du serveur à importer, par type (identifiants « category_id » du fournisseur).
+ * `null` pour un type : tout ; ensemble vide : rien (aucune requête pour ce type).
+ */
+@Serializable
+data class ImportSelection(
+    val live: Set<String>? = null,
+    val movies: Set<String>? = null,
+    val series: Set<String>? = null,
+) {
+    fun of(kind: GroupKind): Set<String>? = when (kind) { GroupKind.LIVE -> live; GroupKind.MOVIE -> movies; GroupKind.SERIES -> series }
+    fun with(kind: GroupKind, ids: Set<String>?): ImportSelection = when (kind) {
+        GroupKind.LIVE -> copy(live = ids); GroupKind.MOVIE -> copy(movies = ids); GroupKind.SERIES -> copy(series = ids)
+    }
+    val isEverything: Boolean get() = live == null && movies == null && series == null
+}
+
+/** Catégorie proposée par un serveur, avant import. */
+data class RemoteCategory(val kind: GroupKind, val id: String, val name: String)
 
 /** Données sensibles d'une source : jamais journalisées, jamais envoyées ailleurs qu'au serveur de la source. */
 @Serializable

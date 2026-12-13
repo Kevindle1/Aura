@@ -29,6 +29,7 @@ import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import androidx.compose.ui.test.assertTextContains
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -60,8 +61,8 @@ class SourcesUiTest {
                 return when (url.encodedPath) {
                     "/get.php" -> if (url.queryParameter("password") == "s3cret") ok(playlist()) else MockResponse.Builder().code(401).build()
                     "/guide.xml" -> ok(GUIDE)
-                    "/player_api.php" -> if (url.queryParameter("password") == "s3cret") ok("""{"user_info":{"auth":1,"status":"Active"}}""")
-                        else ok("""{"user_info":{"auth":0}}""")
+                    "/player_api.php" -> if (url.queryParameter("password") != "s3cret") ok("""{"user_info":{"auth":0}}""")
+                        else xtream(url.queryParameter("action"), url.queryParameter("category_id"))
                     else -> MockResponse.Builder().code(404).build()
                 }
             }
@@ -70,6 +71,24 @@ class SourcesUiTest {
     }
 
     @After fun stopServer() = server.close()
+
+    /** Petit serveur Xtream : 3 pays de chaînes, 2 catégories de films, 1 de séries. */
+    private fun xtream(action: String?, category: String?): MockResponse {
+        val live = listOf("1" to "TF1", "1" to "France 2", "2" to "Rai 1", "3" to "Al Jazeera")
+        val vod = listOf("10" to "Le Grand Voyage", "11" to "Nottefonda")
+        fun streams(list: List<Pair<String, String>>) = list.withIndex().filter { category == null || it.value.first == category }
+            .joinToString(",", "[", "]") { (i, v) -> """{"name":"${v.second}","stream_id":${i + 1},"category_id":"${v.first}"}""" }
+        return when (action) {
+            null -> ok("""{"user_info":{"auth":1,"status":"Active"}}""")
+            "get_live_categories" -> ok("""[{"category_id":"1","category_name":"|FR| GÉNÉRALISTES"},{"category_id":"2","category_name":"|IT| RAI"},{"category_id":"3","category_name":"|AR| NEWS"}]""")
+            "get_vod_categories" -> ok("""[{"category_id":"10","category_name":"FR | FILMS"},{"category_id":"11","category_name":"IT | DRAMMATICO"}]""")
+            "get_series_categories" -> ok("""[{"category_id":"20","category_name":"FR | SÉRIES"}]""")
+            "get_live_streams" -> ok(streams(live))
+            "get_vod_streams" -> ok(streams(vod))
+            "get_series" -> ok("[]")
+            else -> ok("[]")
+        }
+    }
 
     private fun playlist() = """
         #EXTM3U url-tvg="${server.url("/guide.xml")}"
@@ -189,6 +208,42 @@ class SourcesUiTest {
         assertTrue(container.sources!!.sources.value.isEmpty())
         assertTrue(container.catalog.isDemo)
         shot("24_add_source_error")
+    }
+
+    /** Façon OCTO+ : on ne garde que les chaînes et films français ; rien d'autre n'est téléchargé. */
+    @Test fun xtreamCategoriesCanBeChosenBeforeImport() {
+        val container = testContainer()
+        addSourceThroughForm(
+            container, "XTREAM",
+            mapOf("URL" to server.url("/").toString(), "USERNAME" to "alice", "PASSWORD" to "s3cret"),
+        )
+        val manager = container.sources!!
+        val id = manager.sources.value.single().config.id
+        assertEquals(4, manager.sources.value.single().channelCount)
+
+        var closed = false
+        show(container) { com.aura.tv.ui.settings.ImportScreen(id, onDone = { closed = true }) }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("importSave")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        compose.onNode(hasText("Généralistes")).assertIsDisplayed()
+        press("importNone")
+        press("importPrefix_FR")
+        press("importKind_MOVIE")
+        press("importNone")
+        press("importPrefix_FR")
+        compose.onNodeWithTag("importSummary").assertTextContains("3 catégories sur 6", substring = true)
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionUp); pressKey(Key.DirectionUp) }
+        compose.waitForIdle()
+        shot("49_import_categories")
+
+        press("importSave")
+        assertTrue(closed)
+        compose.waitUntil(15_000) { manager.sources.value.single().let { it.channelCount == 2 && it.status == com.aura.tv.sources.SourceState.Status.READY } }
+        val snap = manager.sources.value.single()
+        assertEquals(listOf("TF1", "France 2"), snap.snapshot!!.channels.map { it.name })
+        assertEquals(listOf("Le Grand Voyage"), snap.snapshot!!.movies.map { it.title })
+        assertEquals(setOf("1"), snap.config.selection!!.live)
+        assertEquals(null, snap.config.selection!!.series) // séries : tout (une seule catégorie, cochée)
     }
 
     companion object {

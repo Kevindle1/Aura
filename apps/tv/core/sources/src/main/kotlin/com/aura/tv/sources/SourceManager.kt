@@ -3,6 +3,7 @@ package com.aura.tv.sources
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -206,6 +207,33 @@ class SourceManager(
 
     fun syncInBackground(id: String) {
         scope.launch { sync(id) }
+    }
+
+    /** Catégories proposées par le serveur de la source, ou `null` si elle ne permet pas de choisir. */
+    suspend fun categories(id: String): List<RemoteCategory>? {
+        val s = state.value.firstOrNull { it.config.id == id } ?: return null
+        val connector = connectors[s.config.type] ?: return null
+        val secret = secrets[id] ?: return null
+        return withContext(Dispatchers.IO) { connector.categories(s.config, secret) }
+    }
+
+    /** Enregistre les catégories à importer puis resynchronise la source (seules celles-ci sont téléchargées). */
+    suspend fun setSelection(id: String, selection: ImportSelection?) {
+        val normalized = selection?.takeUnless { it.isEverything }
+        mutex.withLock {
+            withContext(Dispatchers.IO) {
+                replace(id) { it.copy(config = it.config.copy(selection = normalized)) }
+                saveConfigs()
+            }
+        }
+        // Une synchronisation (ou le guide) en cours : on attend qu'elle finisse pour appliquer le choix.
+        state.first { list -> list.none { it.config.id == id && it.status == SourceState.Status.SYNCING } }
+        sync(id)
+    }
+
+    /** [setSelection] en arrière-plan : l'écran de choix se ferme aussitôt. */
+    fun chooseInBackground(id: String, selection: ImportSelection?) {
+        scope.launch { setSelection(id, selection) }
     }
 
     suspend fun remove(id: String) = mutex.withLock {

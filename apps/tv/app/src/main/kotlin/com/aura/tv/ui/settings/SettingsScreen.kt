@@ -276,12 +276,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sourcesSection(
         }
     }
     items(sources, key = { it.config.id }) { s ->
-        SourceCard(s, onSync = { onSync(s.config.id) }, buttonModifier = { key -> with(entry) { Modifier.remembered("${s.config.id}:$key") } })
+        SourceCard(s, onSync = { onSync(s.config.id) }, onChoose = { navigator.openImport(s.config.id) }, buttonModifier = { key -> with(entry) { Modifier.remembered("${s.config.id}:$key") } })
     }
 }
 
 @Composable
-private fun SourceCard(state: SourceState, onSync: () -> Unit, buttonModifier: (String) -> Modifier) {
+private fun SourceCard(state: SourceState, onSync: () -> Unit, onChoose: () -> Unit, buttonModifier: (String) -> Modifier) {
     val manager = LocalAppContainer.current.sources
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
@@ -289,6 +289,7 @@ private fun SourceCard(state: SourceState, onSync: () -> Unit, buttonModifier: (
         state = state,
         confirmingDelete = confirm,
         onSync = onSync,
+        onChoose = onChoose,
         onDelete = {
             if (confirm) { confirm = false; scope.launch { manager?.remove(state.config.id) } } else confirm = true
         },
@@ -381,6 +382,7 @@ private fun SourceRow(
     state: SourceState,
     confirmingDelete: Boolean,
     onSync: () -> Unit,
+    onChoose: () -> Unit,
     onDelete: () -> Unit,
     buttonModifier: (String) -> Modifier,
 ) {
@@ -430,6 +432,15 @@ private fun SourceRow(
                 icon = AuraIcons.Restart,
                 modifier = buttonModifier("sync").testTag("sync_${c.id}"),
             )
+            // Façon OCTO+ : ne télécharger que les catégories utiles (serveurs Xtream).
+            if (c.type == SourceType.XTREAM) {
+                AuraButton(
+                    if (c.selection == null) "Choisir les catégories" else "Catégories choisies",
+                    onClick = onChoose,
+                    icon = AuraIcons.Grid,
+                    modifier = buttonModifier("choose").testTag("choose_${c.id}"),
+                )
+            }
             AuraButton(
                 if (confirmingDelete) "Confirmer la suppression" else "Supprimer",
                 onClick = onDelete,

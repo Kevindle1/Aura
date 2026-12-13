@@ -34,6 +34,9 @@ interface SourceConnector {
     suspend fun episodes(config: SourceConfig, secrets: SourceSecrets, series: SSeries): List<SEpisode> =
         series.episodes.orEmpty()
 
+    /** Catégories du serveur, pour choisir ce qui est importé ; `null` si la source ne le permet pas. */
+    suspend fun categories(config: SourceConfig, secrets: SourceSecrets): List<RemoteCategory>? = null
+
     /** Adresse de lecture, construite au moment de jouer. Ne jamais la journaliser. */
     fun streamUrl(config: SourceConfig, secrets: SourceSecrets, locator: String): String
 

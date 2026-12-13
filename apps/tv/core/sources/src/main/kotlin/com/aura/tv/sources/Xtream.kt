@@ -52,6 +52,22 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
             val counter = label?.let { ProgressCounter(report, it) }
             return http.getJsonArray(api(base, u, p, action)) { o -> map(o)?.also { counter?.tick() } }.also { counter?.done() }
         }
+        // Choix de catégories (Réglages › Sources › Choisir les catégories) : une requête par catégorie
+        // retenue, le reste du catalogue n'est jamais téléchargé.
+        suspend fun <T> selected(action: String, kind: GroupKind, map: (JsonObject) -> T?): List<T> {
+            val ids = config.selection?.of(kind) ?: return list(action, map)
+            if (ids.isEmpty()) return emptyList()
+            val label = when (kind) { GroupKind.LIVE -> "Chaînes"; GroupKind.MOVIE -> "Films"; GroupKind.SERIES -> "Séries" }
+            report("$label…")
+            val counter = ProgressCounter(report, label)
+            val out = ArrayList<T>()
+            for (id in ids.sorted()) {
+                val url = api(base, u, p, action).newBuilder().addQueryParameter("category_id", id).build()
+                out += http.getJsonArray(url) { o -> map(o)?.also { counter.tick() } }
+            }
+            counter.done()
+            return out
+        }
         val notes = ArrayList<String>()
         // Catégories facultatives : un serveur qui les refuse ou les renvoie mal formées ne bloque pas
         // l'import ; les titres sont alors rangés dans « Autres ».
@@ -68,9 +84,9 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
         }
         fun group(cats: Map<String, String>, o: JsonObject): String = categoryId(o)?.let { cats[it] } ?: OTHER
 
-        val liveCats = categories("get_live_categories", "des chaînes")
-        val channels = list("get_live_streams") { s ->
-            val id = s.str("stream_id") ?: return@list null
+        val liveCats = if (config.selection?.live?.isEmpty() == true) emptyMap() else categories("get_live_categories", "des chaînes")
+        val channels = selected("get_live_streams", GroupKind.LIVE) { s ->
+            val id = s.str("stream_id") ?: return@selected null
             SChannel(
                 key = id,
                 name = s.str("name").orEmpty().trim(),
@@ -82,9 +98,9 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
             )
         }
 
-        val vodCats = categories("get_vod_categories", "des films")
-        val movies = list("get_vod_streams") { s ->
-            val id = s.str("stream_id") ?: return@list null
+        val vodCats = if (config.selection?.movies?.isEmpty() == true) emptyMap() else categories("get_vod_categories", "des films")
+        val movies = selected("get_vod_streams", GroupKind.MOVIE) { s ->
+            val id = s.str("stream_id") ?: return@selected null
             val (title, year) = M3u.titleAndYear(s.str("name").orEmpty())
             SMovie(
                 key = id,
@@ -100,9 +116,9 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
             )
         }
 
-        val seriesCats = categories("get_series_categories", "des séries")
-        val series = list("get_series") { s ->
-            val id = s.str("series_id") ?: return@list null
+        val seriesCats = if (config.selection?.series?.isEmpty() == true) emptyMap() else categories("get_series_categories", "des séries")
+        val series = selected("get_series", GroupKind.SERIES) { s ->
+            val id = s.str("series_id") ?: return@selected null
             val (title, year) = M3u.titleAndYear(s.str("name").orEmpty())
             SSeries(
                 key = id,
@@ -124,6 +140,27 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
         val programs = if (guideDeferred()) emptyMap() else guideFor(config, secrets, channels, nowMillis)
 
         return SourceSnapshot(config.id, nowMillis, channels, movies, series, programs, notes = notes)
+    }
+
+    override suspend fun categories(config: SourceConfig, secrets: SourceSecrets): List<RemoteCategory> {
+        val base = baseUrl(config.serverUrl)
+        val out = ArrayList<RemoteCategory>()
+        for ((kind, action) in listOf(
+            GroupKind.LIVE to "get_live_categories", GroupKind.MOVIE to "get_vod_categories", GroupKind.SERIES to "get_series_categories",
+        )) {
+            val list = try {
+                http.getJsonArray(api(base, config.username, secrets.password, action)) { o ->
+                    val id = categoryId(o) ?: return@getJsonArray null
+                    val name = o.str("category_name").orEmpty().trim().ifEmpty { return@getJsonArray null }
+                    RemoteCategory(kind, id, name)
+                }
+            } catch (e: SourceException) {
+                if (kind == GroupKind.LIVE) throw e // serveur injoignable ou identifiants refusés
+                emptyList()
+            }
+            out += list
+        }
+        return out
     }
 
     /** Guide xmltv.php, limité aux chaînes de l'abonnement. Facultatif : une erreur donne un guide vide. */
