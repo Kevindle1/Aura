@@ -110,7 +110,7 @@ class ParentalUiTest {
 
     private fun openParental(container: AppContainer) {
         show(container) { ShellScreen(nav.navigator, initialTab = ShellTab.SETTINGS) }
-        compose.onNodeWithTag("settings").performScrollToNode(hasTestTag("parental"))
+        compose.onNodeWithTag("settingsNav_PARENTAL").requestFocus()
         compose.waitForIdle()
     }
 

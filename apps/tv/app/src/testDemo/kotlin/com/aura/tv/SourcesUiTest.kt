@@ -170,6 +170,10 @@ class SourcesUiTest {
         shot("22_settings_with_source")
 
         show(container) { ShellScreen(nav.navigator, initialTab = ShellTab.LIVE) }
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("channel_1")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitForIdle()
         compose.onNodeWithTag("channel_1").assertIsDisplayed()
         shot("23_live_from_m3u")
     }

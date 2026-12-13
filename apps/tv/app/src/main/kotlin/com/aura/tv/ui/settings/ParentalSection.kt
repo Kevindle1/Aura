@@ -63,7 +63,7 @@ private enum class PinStep(val prompt: String) {
  * jusqu'au prochain redémarrage de l'application.
  */
 @Composable
-fun ParentalSection(parental: Parental, buttonModifier: (String) -> Modifier) {
+fun ParentalSection(parental: Parental, buttonModifier: (String) -> Modifier, showTitle: Boolean = true) {
     val hasPin by parental.hasPin.collectAsState()
     val unlocked by parental.unlocked.collectAsState()
     var step by remember { mutableStateOf<PinStep?>(null) }
@@ -113,8 +113,8 @@ fun ParentalSection(parental: Parental, buttonModifier: (String) -> Modifier) {
         }
     }
 
-    Column(Modifier.fillMaxWidth().padding(top = 18.dp).testTag("parental")) {
-        Text("Contrôle parental", style = AuraTheme.type.headline)
+    Column(Modifier.fillMaxWidth().padding(top = if (showTitle) 18.dp else 0.dp).testTag("parental")) {
+        if (showTitle) Text("Contrôle parental", style = AuraTheme.type.headline)
         Text(
             when {
                 unlocked -> "Contenus adultes visibles jusqu'au redémarrage d'AURA."

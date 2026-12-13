@@ -70,6 +70,8 @@ class NavigationTest {
     @Test fun okOnResumeTileStartsPlaybackWithResume() {
         val container = testContainer()
         compose.setContent { AuraTestHarness(container) { ShellScreen(nav.navigator) } }
+        // Accueil chargé (catalogue lu en tâche de fond) avant de naviguer.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("heroPlay")).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
         press(Key.DirectionDown)
         press(Key.DirectionCenter)

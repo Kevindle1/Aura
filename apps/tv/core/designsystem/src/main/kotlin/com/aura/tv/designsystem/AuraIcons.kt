@@ -39,4 +39,29 @@ object AuraIcons {
     }
     val Search = icon("search") { stroke { moveTo(17f, 10.5f); arcToRelative(6.5f, 6.5f, 0f, true, true, -13f, 0f); arcToRelative(6.5f, 6.5f, 0f, true, true, 13f, 0f); moveTo(15.5f, 15.5f); lineTo(20f, 20f) } }
     val Episodes = icon("episodes") { stroke { moveTo(4f, 6f); lineTo(20f, 6f); moveTo(4f, 12f); lineTo(20f, 12f); moveTo(4f, 18f); lineTo(14f, 18f) } }
+    val Layers = icon("layers") {
+        stroke { moveTo(12f, 4f); lineTo(20f, 8.5f); lineTo(12f, 13f); lineTo(4f, 8.5f); close() }
+        stroke { moveTo(4f, 12.5f); lineTo(12f, 17f); lineTo(20f, 12.5f); moveTo(4f, 16.5f); lineTo(12f, 21f); lineTo(20f, 16.5f) }
+    }
+    val Grid = icon("grid") {
+        stroke {
+            moveTo(4.5f, 4.5f); lineTo(10.5f, 4.5f); lineTo(10.5f, 10.5f); lineTo(4.5f, 10.5f); close()
+            moveTo(13.5f, 4.5f); lineTo(19.5f, 4.5f); lineTo(19.5f, 10.5f); lineTo(13.5f, 10.5f); close()
+            moveTo(4.5f, 13.5f); lineTo(10.5f, 13.5f); lineTo(10.5f, 19.5f); lineTo(4.5f, 19.5f); close()
+            moveTo(13.5f, 13.5f); lineTo(19.5f, 13.5f); lineTo(19.5f, 19.5f); lineTo(13.5f, 19.5f); close()
+        }
+    }
+    val Lock = icon("lock") {
+        stroke { moveTo(6f, 11f); lineTo(18f, 11f); lineTo(18f, 20f); lineTo(6f, 20f); close() }
+        stroke { moveTo(8.5f, 11f); lineTo(8.5f, 8f); arcToRelative(3.5f, 3.5f, 0f, false, true, 7f, 0f); lineTo(15.5f, 11f) }
+    }
+    val Info = icon("info") {
+        stroke { moveTo(20f, 12f); arcToRelative(8f, 8f, 0f, true, true, -16f, 0f); arcToRelative(8f, 8f, 0f, true, true, 16f, 0f) }
+        stroke { moveTo(12f, 11f); lineTo(12f, 16.5f); moveTo(12f, 7.6f); lineTo(12f, 7.7f) }
+    }
+    val Person = icon("person") {
+        stroke { moveTo(15.5f, 8f); arcToRelative(3.5f, 3.5f, 0f, true, true, -7f, 0f); arcToRelative(3.5f, 3.5f, 0f, true, true, 7f, 0f) }
+        stroke { moveTo(5f, 20f); quadToRelative(7f, -9f, 14f, 0f) }
+    }
+    val Chevron = icon("chevron") { stroke { moveTo(9.5f, 6f); lineTo(15.5f, 12f); lineTo(9.5f, 18f) } }
 }

@@ -4,9 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,10 +33,17 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
+import androidx.tv.material3.LocalContentColor
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.aura.tv.BuildConfig
 import com.aura.tv.designsystem.AuraColors
 import com.aura.tv.designsystem.AuraIcons
 import com.aura.tv.designsystem.AuraTheme
@@ -44,109 +54,303 @@ import com.aura.tv.sources.SourceState
 import com.aura.tv.sources.SourceType
 import com.aura.tv.ui.AuraNavigator
 import com.aura.tv.ui.LocalAppContainer
+import com.aura.tv.ui.common.EntryFocus
 import com.aura.tv.ui.common.rememberEntryFocus
+import com.aura.tv.ui.intro.IntroPlayer
+import com.aura.tv.ui.intro.IntroPrefs
+import com.aura.tv.ui.intro.IntroSound
 import com.aura.tv.ui.shell.LocalAllowFocusGrab
 import com.aura.tv.ui.shell.TopBarHeight
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
 
-/** Réglages : sources de l'utilisateur (ajout, synchronisation, suppression) et contrôle parental. */
+/** Rubriques des Réglages, dans l'ordre du menu. */
+enum class SettingsSection(val label: String, val title: String, val description: String) {
+    SOURCES("Sources", "Sources", "Vos chaînes, films et séries viennent de vos propres sources. AURA ne fournit ni n'héberge aucun contenu."),
+    CATALOG("Catalogue", "Catalogue", "Ce qui apparaît dans AURA et comment les chaînes sont numérotées."),
+    PARENTAL("Contrôle parental", "Contrôle parental", "Les contenus adultes sont masqués tant qu'aucun code n'est saisi."),
+    SOUND("Ouverture et son", "Ouverture et son", "L'animation et le son joués au lancement d'AURA."),
+    UPDATE("Mise à jour", "Mise à jour", "Nouvelles versions d'AURA, installées depuis ce téléviseur."),
+    ABOUT("À propos", "À propos", "Version, confidentialité et diagnostic."),
+    ;
+
+    val icon: ImageVector get() = when (this) {
+        SOURCES -> AuraIcons.Layers
+        CATALOG -> AuraIcons.Grid
+        PARENTAL -> AuraIcons.Lock
+        SOUND -> AuraIcons.Audio
+        UPDATE -> AuraIcons.Download
+        ABOUT -> AuraIcons.Info
+    }
+}
+
+/**
+ * Réglages en deux volets, comme sur les interfaces TV de référence : menu des rubriques à gauche
+ * (la rubrique suit le focus), contenu à droite. Droite / gauche passent d'un volet à l'autre.
+ */
 @Composable
 fun SettingsScreen(navigator: AuraNavigator) {
     val container = LocalAppContainer.current
     val manager = container.sources
     val sources by (manager?.sources ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList<SourceState>()) }).collectAsState()
     val entry = rememberEntryFocus("settings", LocalAllowFocusGrab.current)
-    val scope = rememberCoroutineScope()
-    var confirmDelete by remember { mutableStateOf<String?>(null) }
+    var section by rememberSaveable { mutableStateOf(SettingsSection.SOURCES) }
+    val sections = SettingsSection.entries.filter { it != SettingsSection.PARENTAL || container.parental != null }
+    val context = LocalContext.current
+    val introPrefs = remember { IntroPrefs(context) }
+    var introSound by remember { mutableStateOf(introPrefs.sound) }
+    var introEnabled by remember { mutableStateOf(introPrefs.enabled) }
+    val hasPin = container.parental?.hasPin?.collectAsState()?.value ?: false
+    val unlocked = container.parental?.unlocked?.collectAsState()?.value ?: false
 
-    // Liste coupée sous la barre du haut : le texte ne passe jamais derrière les onglets en défilant.
-    LazyColumn(
-        Modifier.fillMaxSize().padding(top = TopBarHeight).clipToBounds().testTag("settings"),
-        contentPadding = PaddingValues(
-            start = AuraTvMetrics.SafeHorizontal, end = AuraTvMetrics.SafeHorizontal,
-            top = 20.dp, bottom = 40.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item {
-            Column {
-                Text("Sources", style = AuraTheme.type.headline)
-                Text(
-                    "Vos chaînes, films et séries viennent de vos propres sources. AURA ne fournit ni n'héberge aucun contenu.",
-                    style = AuraTheme.type.body, color = AuraColors.OnSurfaceMuted, modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-        }
-        item {
-            with(entry) {
-                AuraButton(
-                    "Ajouter une source",
-                    onClick = navigator.openAddSource,
-                    icon = AuraIcons.Plus,
-                    modifier = Modifier.focusRequester(entry.default).remembered("add").testTag("addSource"),
-                )
-            }
-        }
-        if (sources.isEmpty()) {
-            item {
-                Text(
-                    "Aucune source pour l'instant. Ajoutez une playlist M3U, un serveur Xtream Codes, Jellyfin ou Emby : " +
-                        "le direct, le guide, les films et les séries apparaîtront dans AURA.",
-                    style = AuraTheme.type.body, color = AuraColors.OnSurfaceMuted,
-                    modifier = Modifier.testTag("noSources"),
-                )
-            }
-        }
-        items(sources, key = { it.config.id }) { s ->
-            val id = s.config.id
-            SourceRow(
-                state = s,
-                confirmingDelete = confirmDelete == id,
-                onSync = { manager?.syncInBackground(id) },
-                onDelete = {
-                    if (confirmDelete == id) {
-                        confirmDelete = null
-                        scope.launch { manager?.remove(id) }
-                    } else confirmDelete = id
-                },
-                buttonModifier = { key -> with(entry) { Modifier.remembered("$id:$key") } },
-            )
-        }
-        if (sources.isNotEmpty() && container.catalogPrefs != null) {
-            item {
-                Column(Modifier.padding(top = 18.dp)) {
-                    Text("Catégories", style = AuraTheme.type.headline)
-                    Text(
-                        "Masquez des pays ou des catégories entières pour garder un catalogue lisible.",
-                        style = AuraTheme.type.body, color = AuraColors.OnSurfaceMuted, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp),
+    fun subtitle(s: SettingsSection): String = when (s) {
+        SettingsSection.SOURCES -> when (sources.size) { 0 -> "Aucune source"; 1 -> "1 source"; else -> "${sources.size} sources" }
+        SettingsSection.CATALOG -> "Catégories, numérotation"
+        SettingsSection.PARENTAL -> when { unlocked -> "Déverrouillé"; hasPin -> "Code actif"; else -> "Aucun code" }
+        SettingsSection.SOUND -> if (introEnabled) "Son : ${introSound.label}" else "Animation désactivée"
+        SettingsSection.UPDATE -> "Version ${BuildConfig.VERSION_NAME}"
+        SettingsSection.ABOUT -> "AURA TV"
+    }
+
+    Row(Modifier.fillMaxSize().padding(top = TopBarHeight + 12.dp).testTag("settingsRoot")) {
+        // Menu des rubriques.
+        Column(
+            Modifier.width(360.dp).fillMaxHeight().padding(start = AuraTvMetrics.SafeHorizontal, end = 20.dp, top = 8.dp)
+                .focusRestorer(),
+        ) {
+            Text("Réglages", style = AuraTheme.type.headline, modifier = Modifier.padding(start = 14.dp, bottom = 14.dp))
+            sections.forEach { s ->
+                with(entry) {
+                    SettingsNavItem(
+                        section = s,
+                        subtitle = subtitle(s),
+                        selected = s == section,
+                        onSelect = { section = s },
+                        modifier = (if (s == section) Modifier.focusRequester(entry.default) else Modifier)
+                            .remembered("nav:${s.name}"),
                     )
-                    with(entry) {
-                        AuraButton(
-                            "Gérer les catégories", onClick = navigator.openCategories,
-                            modifier = Modifier.remembered("categories").testTag("openCategories"),
-                        )
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+        }
+        Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 24.dp).background(AuraColors.SurfaceRaised))
+        // Contenu de la rubrique. Coupé sous la barre du haut.
+        LazyColumn(
+            Modifier.weight(1f).fillMaxHeight().clipToBounds().testTag("settings"),
+            contentPadding = PaddingValues(start = 40.dp, end = AuraTvMetrics.SafeHorizontal, top = 20.dp, bottom = 48.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            item(key = "header:${section.name}") {
+                Column(Modifier.padding(bottom = 6.dp)) {
+                    Text(section.title, style = AuraTheme.type.headline, modifier = Modifier.testTag("settingsTitle"))
+                    Text(section.description, style = AuraTheme.type.body, color = AuraColors.OnSurfaceMuted, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+            when (section) {
+                SettingsSection.SOURCES -> sourcesSection(sources, entry, navigator, onSync = { manager?.syncInBackground(it) })
+                SettingsSection.CATALOG -> item(key = "catalog") {
+                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                        SettingsCard("Catégories et pays", "Masquez des pays ou des catégories entières pour garder un catalogue lisible.") {
+                            if (sources.isNotEmpty() && container.catalogPrefs != null) {
+                                with(entry) {
+                                    AuraButton("Gérer les catégories", onClick = navigator.openCategories, icon = AuraIcons.Grid,
+                                        modifier = Modifier.remembered("categories").testTag("openCategories"))
+                                }
+                            } else {
+                                Text("Ajoutez d'abord une source.", style = AuraTheme.type.body, color = AuraColors.OnSurfaceMuted)
+                            }
+                        }
+                        SettingsCard("Numérotation des chaînes", "Plan utilisé : ${container.channelPlan.source}. Les chaînes absentes du plan sont numérotées à partir de 1000.")
+                    }
+                }
+                SettingsSection.PARENTAL -> container.parental?.let { parental ->
+                    item(key = "parental") {
+                        SettingsCard {
+                            ParentalSection(parental, buttonModifier = { key -> with(entry) { Modifier.remembered("parental:$key") } }, showTitle = false)
+                        }
+                    }
+                }
+                SettingsSection.SOUND -> item(key = "sound") {
+                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                        SettingsCard("Son d'ouverture", "Choisissez le son ; il est joué une fois pour l'écouter.") {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                IntroSound.entries.forEach { sound ->
+                                    with(entry) {
+                                        OptionTile(
+                                            title = sound.label,
+                                            description = sound.description,
+                                            selected = sound == introSound,
+                                            onClick = {
+                                                introSound = sound; introPrefs.sound = sound
+                                                IntroPlayer.play(context, sound)
+                                            },
+                                            modifier = Modifier.fillMaxWidth().remembered("sound:${sound.name}").testTag("introSound_${sound.name}"),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        SettingsCard("Animation d'ouverture", "Le logo AURA s'anime au lancement. Une touche de la télécommande la passe.") {
+                            with(entry) {
+                                AuraButton(
+                                    if (introEnabled) "Activée" else "Désactivée",
+                                    onClick = { introEnabled = !introEnabled; introPrefs.enabled = introEnabled },
+                                    icon = if (introEnabled) AuraIcons.Check else null,
+                                    modifier = Modifier.remembered("introToggle").testTag("introToggle"),
+                                )
+                            }
+                        }
+                    }
+                }
+                SettingsSection.UPDATE -> item(key = "update") {
+                    SettingsCard {
+                        UpdateSection(buttonModifier = { key -> with(entry) { Modifier.remembered("update:$key") } }, showTitle = false)
+                    }
+                }
+                SettingsSection.ABOUT -> item(key = "about") {
+                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                        SettingsCard {
+                            Text("AURA", style = AuraTheme.type.display)
+                            Text("Version ${BuildConfig.VERSION_NAME}", style = AuraTheme.type.body, color = AuraColors.OnSurfaceMuted)
+                            Spacer(Modifier.height(14.dp))
+                            Text(
+                                "AURA lit vos propres sources (M3U, Xtream Codes, Jellyfin, Emby). Il ne fournit, n'héberge ni ne redistribue aucun contenu.",
+                                style = AuraTheme.type.body,
+                            )
+                        }
+                        SettingsCard("Confidentialité", "Vos identifiants sont chiffrés sur ce téléviseur et ne servent qu'à joindre vos serveurs. Rien n'est envoyé à AURA.")
+                        CrashNotice(buttonModifier = { key -> with(entry) { Modifier.remembered("crash:$key") } })
                     }
                 }
             }
         }
-        container.parental?.let { parental ->
-            item {
-                ParentalSection(parental) { key -> with(entry) { Modifier.remembered("parental:$key") } }
-            }
-        }
-        item {
-            UpdateSection(buttonModifier = { key -> with(entry) { Modifier.remembered("update:$key") } })
-        }
-        item {
-            CrashNotice(buttonModifier = { key -> with(entry) { Modifier.remembered("crash:$key") } })
-        }
-        item {
-            Text(
-                "Numérotation des chaînes : ${container.channelPlan.source}. Les chaînes absentes du plan sont numérotées à partir de 1000.",
-                style = AuraTheme.type.label, color = AuraColors.OnSurfaceMuted, modifier = Modifier.padding(top = 10.dp),
+    }
+}
+
+/** Rubrique « Sources » : bouton d'ajout puis une carte par source. */
+private fun androidx.compose.foundation.lazy.LazyListScope.sourcesSection(
+    sources: List<SourceState>,
+    entry: EntryFocus,
+    navigator: AuraNavigator,
+    onSync: (String) -> Unit,
+) {
+    item(key = "add") {
+        with(entry) {
+            AuraButton(
+                "Ajouter une source",
+                onClick = navigator.openAddSource,
+                icon = AuraIcons.Plus,
+                modifier = Modifier.remembered("add").testTag("addSource"),
             )
+        }
+    }
+    if (sources.isEmpty()) {
+        item(key = "empty") {
+            SettingsCard(
+                "Aucune source pour l'instant",
+                "Ajoutez une playlist M3U, un serveur Xtream Codes, Jellyfin ou Emby : le direct, le guide, les films et les séries apparaîtront dans AURA.",
+                modifier = Modifier.testTag("noSources"),
+            )
+        }
+    }
+    items(sources, key = { it.config.id }) { s ->
+        SourceCard(s, onSync = { onSync(s.config.id) }, buttonModifier = { key -> with(entry) { Modifier.remembered("${s.config.id}:$key") } })
+    }
+}
+
+@Composable
+private fun SourceCard(state: SourceState, onSync: () -> Unit, buttonModifier: (String) -> Modifier) {
+    val manager = LocalAppContainer.current.sources
+    val scope = rememberCoroutineScope()
+    var confirm by remember { mutableStateOf(false) }
+    SourceRow(
+        state = state,
+        confirmingDelete = confirm,
+        onSync = onSync,
+        onDelete = {
+            if (confirm) { confirm = false; scope.launch { manager?.remove(state.config.id) } } else confirm = true
+        },
+        buttonModifier = buttonModifier,
+    )
+}
+
+/** Entrée du menu : pictogramme, nom de la rubrique et état en un coup d'œil. */
+@Composable
+private fun SettingsNavItem(section: SettingsSection, subtitle: String, selected: Boolean, onSelect: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(14.dp)
+    Surface(
+        onClick = onSelect,
+        modifier = modifier.fillMaxWidth().height(60.dp)
+            .onFocusChanged { if (it.isFocused) onSelect() }
+            .testTag("settingsNav_${section.name}"),
+        shape = ClickableSurfaceDefaults.shape(shape),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (selected) AuraColors.Surface else androidx.compose.ui.graphics.Color.Transparent,
+            contentColor = if (selected) AuraColors.OnSurface else AuraColors.OnSurface.copy(alpha = 0.78f),
+            focusedContainerColor = AuraColors.OnSurface,
+            focusedContentColor = AuraColors.Background,
+        ),
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) AuraColors.Accent else AuraColors.SurfaceRaised),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(section.icon, contentDescription = null, tint = AuraColors.OnSurface, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                SingleLineText(section.label, style = AuraTheme.type.title.copy(fontSize = AuraTheme.type.title.fontSize * 0.92f), color = LocalContentColor.current)
+                SingleLineText(subtitle, style = AuraTheme.type.label, color = LocalContentColor.current.copy(alpha = 0.7f))
+            }
+            if (selected) Icon(AuraIcons.Chevron, contentDescription = null, tint = LocalContentColor.current.copy(alpha = 0.7f), modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+/** Carte de réglage : titre, explication, puis les commandes. */
+@Composable
+fun SettingsCard(
+    title: String? = null,
+    description: String? = null,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit = {},
+) {
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(AuraColors.Surface).padding(horizontal = 28.dp, vertical = 24.dp),
+    ) {
+        if (title != null) Text(title, style = AuraTheme.type.title)
+        if (description != null) {
+            Text(description, style = AuraTheme.type.body, color = AuraColors.OnSurfaceMuted, modifier = Modifier.padding(top = 6.dp))
+        }
+        if (title != null || description != null) Spacer(Modifier.height(16.dp))
+        content()
+    }
+}
+
+/** Choix exclusif présenté en tuile (ex. son d'ouverture). */
+@Composable
+private fun OptionTile(title: String, description: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(12.dp)
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(64.dp),
+        shape = ClickableSurfaceDefaults.shape(shape),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (selected) AuraColors.Accent else AuraColors.SurfaceRaised,
+            contentColor = AuraColors.OnSurface,
+            focusedContainerColor = AuraColors.OnSurface,
+            focusedContentColor = AuraColors.Background,
+        ),
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = AuraTheme.type.title, color = LocalContentColor.current, modifier = Modifier.width(130.dp))
+            Text(description, style = AuraTheme.type.body, color = LocalContentColor.current.copy(alpha = 0.75f), maxLines = 1, modifier = Modifier.weight(1f))
+            if (selected) Icon(AuraIcons.Check, contentDescription = "Choisi", tint = LocalContentColor.current, modifier = Modifier.size(22.dp))
         }
     }
 }
@@ -161,33 +365,31 @@ private fun SourceRow(
 ) {
     val c = state.config
     var focused by remember { mutableStateOf(false) }
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(AuraTvMetrics.CornerRadius))
+            .clip(RoundedCornerShape(16.dp))
             .background(if (focused) AuraColors.SurfaceRaised else AuraColors.Surface)
             .onFocusChanged { focused = it.hasFocus }
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = 28.dp, vertical = 24.dp)
             .testTag("source_${c.id}"),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        TypeBadge(c.type)
-        Spacer(Modifier.width(18.dp))
-        Column(Modifier.weight(1f)) {
-            SingleLineText(c.name, style = AuraTheme.type.title)
-            SingleLineText(
-                listOfNotNull(c.type.label, serverLabel(c.serverUrl)).joinToString("  ·  "),
-                style = AuraTheme.type.label, color = AuraColors.OnSurfaceMuted,
-            )
-            Spacer(Modifier.height(4.dp))
-            val (status, color) = statusLine(state)
-            SingleLineText(status, style = AuraTheme.type.label, color = color, modifier = Modifier.testTag("status_${c.id}"))
-            if (c.serverUrl.startsWith("http://")) {
-                SingleLineText("Connexion non chiffrée (HTTP)",
-                    style = AuraTheme.type.label, color = AuraColors.OnSurfaceMuted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TypeBadge(c.type)
+            Spacer(Modifier.width(18.dp))
+            Column(Modifier.weight(1f)) {
+                SingleLineText(c.name, style = AuraTheme.type.title)
+                SingleLineText(
+                    listOfNotNull(c.type.label, serverLabel(c.serverUrl), "non chiffrée (HTTP)".takeIf { c.serverUrl.startsWith("http://") })
+                        .joinToString("  ·  "),
+                    style = AuraTheme.type.label, color = AuraColors.OnSurfaceMuted,
+                )
             }
         }
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.height(14.dp))
+        val (status, color) = statusLine(state)
+        Text(status, style = AuraTheme.type.body, color = color, maxLines = 2, modifier = Modifier.testTag("status_${c.id}"))
+        Spacer(Modifier.height(16.dp))
         Row(Modifier.focusRestorer(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AuraButton(
                 if (state.status == SourceState.Status.SYNCING) "Synchronisation…" else "Synchroniser",
@@ -251,8 +453,8 @@ private fun CrashNotice(buttonModifier: (String) -> Modifier) {
     var report by remember { mutableStateOf(com.aura.tv.data.CrashReport.read(context)) }
     val text = report ?: return
     Column(
-        Modifier.fillMaxWidth().padding(top = 24.dp).clip(RoundedCornerShape(AuraTvMetrics.CornerRadius))
-            .background(AuraColors.Surface).padding(20.dp).testTag("crashNotice"),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(AuraColors.Surface).padding(horizontal = 28.dp, vertical = 24.dp).testTag("crashNotice"),
     ) {
         Text("Dernier arrêt inattendu", style = AuraTheme.type.title)
         Spacer(Modifier.height(6.dp))

@@ -151,6 +151,9 @@ class FeaturesUiTest {
     private fun containerWithSource(): AppContainer {
         val container = testContainer()
         runBlocking { container.sources!!.add(SourceDraft(SourceType.M3U, "Salon", server.url("/list.m3u").toString())) }
+        // Guide chargé en arrière-plan après l'ajout : on attend la fin pour des captures stables.
+        val deadline = System.currentTimeMillis() + 10_000
+        while (container.sources!!.sources.value.any { it.status == com.aura.tv.sources.SourceState.Status.SYNCING } && System.currentTimeMillis() < deadline) Thread.sleep(20)
         return container
     }
 
@@ -188,6 +191,24 @@ class FeaturesUiTest {
         compose.onNodeWithTag("liveSearchInput").performTextReplacement("6")
         compose.waitForIdle()
         compose.onNodeWithTag("channel_6").assertIsDisplayed()
+    }
+
+    @Test fun settingsSectionsFollowTheMenu() {
+        val container = containerWithSource()
+        show(container) { ShellScreen(nav.navigator, initialTab = ShellTab.SETTINGS) }
+        compose.onNodeWithTag("settingsTitle").assertTextContains("Sources")
+        compose.onNodeWithTag("settingsNav_SOUND").requestFocus()
+        compose.waitForIdle()
+        compose.onNodeWithTag("settingsTitle").assertTextContains("Ouverture et son")
+        compose.onNodeWithTag("introSound_ELEGANT").assertIsDisplayed()
+        shot("40_settings_sound")
+        compose.onNodeWithTag("settingsNav_ABOUT").requestFocus()
+        compose.waitForIdle()
+        compose.onNodeWithTag("settingsTitle").assertTextContains("À propos")
+        shot("41_settings_about")
+        compose.onNodeWithTag("settingsNav_SOURCES").requestFocus()
+        compose.waitForIdle()
+        shot("42_settings_sources")
     }
 
     @Test fun introPlaysThenOpensTheApp() {

@@ -124,6 +124,7 @@ fun UpdateSection(
     buttonModifier: (String) -> Modifier,
     manifestUrl: String = BuildConfig.UPDATE_MANIFEST_URL,
     updater: AppUpdater = remember { AppUpdater() },
+    showTitle: Boolean = true,
 ) {
     val context = LocalContext.current
     val ui by UpdateController.ui.collectAsState()
@@ -140,8 +141,8 @@ fun UpdateSection(
     val failed = install as? AppInstaller.Status.Failed
     val state = if (ui is UpdateUi.Installing && failed != null) UpdateUi.Error(failed.message) else ui
 
-    Column(Modifier.fillMaxWidth().padding(top = 18.dp).testTag("updates")) {
-        Text("Mise à jour", style = AuraTheme.type.headline)
+    Column(Modifier.fillMaxWidth().padding(top = if (showTitle) 18.dp else 0.dp).testTag("updates")) {
+        if (showTitle) Text("Mise à jour", style = AuraTheme.type.headline)
         Text(
             "Version installée : ${BuildConfig.VERSION_NAME}",
             style = AuraTheme.type.body, color = AuraColors.OnSurfaceMuted, modifier = Modifier.padding(top = 6.dp),

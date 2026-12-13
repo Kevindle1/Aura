@@ -7,7 +7,7 @@ import com.aura.tv.R
 
 /** Son joué à l'ouverture d'AURA. Choix mémorisé sur l'appareil (Réglages › Lecture et son). */
 enum class IntroSound(val label: String, val description: String, val cues: IntroCues) {
-    ELEGANT("Élégant", "Un coup feutré et un accord qui s'ouvre.", IntroCues(tick = 0, bloom = 250, sheen = 1_250)),
+    ELEGANT("Élégant", "Coup feutré, accord qui s'ouvre.", IntroCues(tick = 0, bloom = 250, sheen = 1_250)),
     FUN("Prout", "Le « ta-dam » d'AURA, version prout.", IntroCues(tick = 50, bloom = 420, sheen = 1_620)),
     OFF("Muet", "L'animation sans le son.", IntroCues(tick = 0, bloom = 250, sheen = 1_250)),
     ;
