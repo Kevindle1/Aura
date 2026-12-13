@@ -19,6 +19,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import com.aura.tv.ui.settings.UpdateController
+import androidx.compose.ui.test.assertIsFocused
 import org.junit.Assert.assertTrue
 import com.aura.tv.sources.SourcesCatalog
 import androidx.compose.ui.test.onNodeWithText
@@ -67,6 +69,11 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = TV_QUALIFIERS)
 class FeaturesUiTest {
+    private companion object {
+        val FAKE_APK = "AURA test APK".toByteArray()
+        val FAKE_APK_SHA: String = java.security.MessageDigest.getInstance("SHA-256").digest(FAKE_APK).joinToString("") { "%02x".format(it) }
+    }
+
     @get:Rule val compose = createComposeRule()
     private val nav = RecordingNavigator()
     private lateinit var server: MockWebServer
@@ -81,8 +88,9 @@ class FeaturesUiTest {
                         "#EXTINF:-1 group-title=\"FR | GÉNÉRALISTES\",France 2\n${server.url("/live/2.ts")}\n",
                 ).build()
                 "/guide.xml" -> MockResponse.Builder().code(200).body(SourcesUiTest.GUIDE).build()
+                "/aura.apk" -> MockResponse.Builder().code(200).body(okio.Buffer().write(FAKE_APK)).build()
                 "/update.json" -> MockResponse.Builder().code(200).body(
-                    """{"versionCode":300,"versionName":"0.3.0","apkUrl":"${server.url("/aura.apk")}","sha256":"${"a".repeat(64)}","size":3100000,
+                    """{"versionCode":300,"versionName":"0.3.0","apkUrl":"${server.url("/aura.apk")}","sha256":"$FAKE_APK_SHA","size":${FAKE_APK.size},
                        "notes":"Catégories et pays masquables · versions 4K / VOSTFR regroupées · épisode suivant automatique · liste des chaînes pendant le direct."}""",
                 ).build()
                 else -> MockResponse.Builder().code(404).build()
@@ -241,6 +249,7 @@ class FeaturesUiTest {
     }
 
     @Test fun updateAvailableInSettings() {
+        UpdateController.reset()
         val container = testContainer()
         show(container) {
             Box(Modifier.fillMaxSize().background(AuraColors.Background).padding(horizontal = AuraTvMetrics.SafeHorizontal, vertical = 40.dp)) {
@@ -250,5 +259,26 @@ class FeaturesUiTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("disponible", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("updateInstall").assertIsDisplayed()
         shot("33_update_available")
+    }
+
+    /**
+     * Régression vue sur la Philips (0.2.3) : appuyer sur « Télécharger et installer » faisait
+     * disparaître le bouton focalisé → focus renvoyé aux onglets → retour à l'accueil, téléchargement annulé.
+     * Le bouton doit garder le focus du clic jusqu'à la demande d'autorisation.
+     */
+    @Test fun updateButtonKeepsFocusDuringDownload() {
+        UpdateController.reset()
+        val container = testContainer()
+        show(container) {
+            Box(Modifier.fillMaxSize().background(AuraColors.Background).padding(horizontal = AuraTvMetrics.SafeHorizontal, vertical = 40.dp)) {
+                UpdateSection(buttonModifier = { Modifier }, manifestUrl = server.url("/update.json").toString(), updater = AppUpdater(requireHttps = false))
+            }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("updateInstall")).fetchSemanticsNodes().isNotEmpty() }
+        press("updateInstall")
+        // Téléchargement + empreinte vérifiée → Android demande l'autorisation (absente sous Robolectric).
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("updateAllow")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("updateAllow").assertIsFocused()
+        shot("36_update_permission")
     }
 }
