@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -14,8 +16,8 @@ android {
         applicationId = "com.aura.tv"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     // « demo » : catalogue de démonstration clairement identifié (développement uniquement).
@@ -32,13 +34,39 @@ android {
         }
     }
 
+    // Clé de publication : variables d'environnement (CI) ou fichier keystore.properties local,
+    // tous deux hors dépôt Git. Sans clé, l'APK release est signé avec la clé de débogage
+    // (installable pour tester, mais pas publiable) et un avertissement est affiché.
+    val keystoreProps = Properties().apply {
+        rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    }
+    fun signingValue(env: String, prop: String): String? =
+        System.getenv(env)?.takeIf { it.isNotBlank() } ?: keystoreProps.getProperty(prop)?.takeIf { it.isNotBlank() }
+    val releaseStore = signingValue("AURA_KEYSTORE_FILE", "storeFile")
+    val hasReleaseKey = releaseStore != null && file(releaseStore).exists()
+
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = file(releaseStore!!)
+                storePassword = signingValue("AURA_KEYSTORE_PASSWORD", "storePassword")
+                keyAlias = signingValue("AURA_KEY_ALIAS", "keyAlias")
+                keyPassword = signingValue("AURA_KEY_PASSWORD", "keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signature de test : la clé de release sera fournie par la CI (secret), jamais versionnée.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKey) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn("AURA : aucune clé de publication (AURA_KEYSTORE_FILE ou keystore.properties) — APK release signé avec la clé de débogage, non publiable.")
+                signingConfigs.getByName("debug")
+            }
         }
     }
 

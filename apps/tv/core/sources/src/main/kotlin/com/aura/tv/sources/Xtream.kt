@@ -45,14 +45,13 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
         val base = baseUrl(config.serverUrl)
         val u = config.username
         val p = secrets.password
-        suspend fun list(action: String): List<JsonObject> =
-            (http.getJson(api(base, u, p, action)) as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+        suspend fun <T> list(action: String, map: (JsonObject) -> T?): List<T> = http.getJsonArray(api(base, u, p, action), map = map)
         suspend fun categories(action: String): Map<String, String> =
-            list(action).associate { it.str("category_id").orEmpty() to it.str("category_name").orEmpty() }
+            list(action) { it.str("category_id").orEmpty() to it.str("category_name").orEmpty() }.toMap()
 
         val liveCats = categories("get_live_categories")
-        val channels = list("get_live_streams").mapNotNull { s ->
-            val id = s.str("stream_id") ?: return@mapNotNull null
+        val channels = list("get_live_streams") { s ->
+            val id = s.str("stream_id") ?: return@list null
             SChannel(
                 key = id,
                 name = s.str("name").orEmpty().trim(),
@@ -60,12 +59,13 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
                 logo = s.str("stream_icon")?.takeIf { it.isNotBlank() },
                 epgId = s.str("epg_channel_id")?.takeIf { it.isNotBlank() },
                 locator = "live:$id",
+                adult = s.str("is_adult") == "1",
             )
         }
 
         val vodCats = categories("get_vod_categories")
-        val movies = list("get_vod_streams").mapNotNull { s ->
-            val id = s.str("stream_id") ?: return@mapNotNull null
+        val movies = list("get_vod_streams") { s ->
+            val id = s.str("stream_id") ?: return@list null
             val (title, year) = M3u.titleAndYear(s.str("name").orEmpty())
             SMovie(
                 key = id,
@@ -76,12 +76,13 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
                 poster = s.str("stream_icon")?.takeIf { it.isNotBlank() },
                 addedAtMillis = s.str("added")?.toLongOrNull()?.times(1000),
                 locator = "movie:$id:${s.str("container_extension") ?: "mp4"}",
+                adult = s.str("is_adult") == "1" || Parental.isAdultLabel(vodCats[s.str("category_id")].orEmpty()),
             )
         }
 
         val seriesCats = categories("get_series_categories")
-        val series = list("get_series").mapNotNull { s ->
-            val id = s.str("series_id") ?: return@mapNotNull null
+        val series = list("get_series") { s ->
+            val id = s.str("series_id") ?: return@list null
             val (title, year) = M3u.titleAndYear(s.str("name").orEmpty())
             SSeries(
                 key = id,
@@ -95,6 +96,7 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
                 poster = s.str("cover")?.takeIf { it.isNotBlank() },
                 backdrop = (s["backdrop_path"] as? JsonArray)?.firstOrNull()?.let { (it as? JsonPrimitive)?.contentOrNull }?.takeIf { it.isNotBlank() },
                 addedAtMillis = s.str("last_modified")?.toLongOrNull()?.times(1000),
+                adult = s.str("is_adult") == "1" || Parental.isAdultLabel(seriesCats[s.str("category_id")].orEmpty()),
             )
         }
 

@@ -23,3 +23,9 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
 }
+
+// Mémoire d'un téléviseur d'entrée de gamme : le test de charge (100 000 titres) doit passer avec 256 Mo.
+tasks.test {
+    maxHeapSize = "256m"
+    testLogging { showStandardStreams = true }
+}

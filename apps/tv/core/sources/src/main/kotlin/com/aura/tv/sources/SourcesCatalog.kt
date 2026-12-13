@@ -17,17 +17,23 @@ import com.aura.tv.model.Program
 import com.aura.tv.model.ProgressRepository
 import com.aura.tv.model.Season
 import com.aura.tv.model.Series
+import com.aura.tv.model.WatchProgress
 import com.aura.tv.model.platformsSection
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.text.Normalizer
@@ -44,13 +50,41 @@ class CatalogIndex(
     val streams: Map<MediaId, StreamRef>,
     /** Séries dont les épisodes sont chargés à la demande. */
     val rawSeries: Map<MediaId, Pair<String, SSeries>>,
+    /** Contenus adultes (masqués tant que le contrôle parental n'est pas déverrouillé). */
+    val adult: Set<MediaId> = emptySet(),
 ) {
     val moviesById = movies.associateBy { it.id }
     val seriesById = series.associateBy { it.id }
 
+    /** Titres et genres normalisés, calculés une fois : la recherche reste rapide sur 100 000 titres. */
+    private val searchable: List<Pair<MediaItem, String>> by lazy {
+        (movies + series).map { it to normalize(it.title + "\u0000" + it.genres.joinToString("\u0000")) }
+    }
+
+    fun search(query: String, limit: Int): List<MediaItem> {
+        val q = normalize(query)
+        if (q.isEmpty()) return emptyList()
+        val out = ArrayList<MediaItem>()
+        for ((item, key) in searchable) {
+            if (key.contains(q)) { out += item; if (out.size >= limit) break }
+        }
+        return out
+    }
+
+    /** Index sans les contenus adultes. */
+    fun withoutAdult(): CatalogIndex =
+        if (adult.isEmpty()) this
+        else CatalogIndex(
+            movies.filterNot { it.id in adult }, series.filterNot { it.id in adult }, channels.filterNot { it.id in adult },
+            streams.filterKeys { it !in adult }, rawSeries.filterKeys { it !in adult }, emptySet(),
+        )
+
     companion object {
         /** Les chaînes absentes du plan sont numérotées à partir de 1000, dans l'ordre des sources. */
         const val FIRST_FREE_NUMBER = 1000
+
+        fun normalize(s: String): String =
+            Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase().trim()
 
         fun build(snapshots: List<SourceSnapshot>, plan: ChannelPlan?): CatalogIndex {
             val streams = HashMap<MediaId, StreamRef>()
@@ -58,12 +92,14 @@ class CatalogIndex(
             val movies = ArrayList<Movie>()
             val series = ArrayList<Series>()
             val channels = ArrayList<Channel>()
+            val adult = HashSet<MediaId>()
             val taken = HashSet<Int>()
             val unmatched = ArrayList<Pair<SourceSnapshot, SChannel>>()
 
             fun channel(snap: SourceSnapshot, c: SChannel, number: Int, displayName: String): Channel {
                 val id = mediaId(snap.sourceId, "c", c.key)
                 streams[id] = StreamRef(snap.sourceId, c.locator)
+                if (c.adult || Parental.isAdultLabel(c.group) || Parental.isAdultLabel(c.name)) adult += id
                 return Channel(
                     id = id, number = number, name = displayName,
                     category = M3uConnector.cleanGroup(c.group) ?: "Chaînes",
@@ -86,6 +122,7 @@ class CatalogIndex(
                 for (m in snap.movies) {
                     val id = mediaId(snap.sourceId, "m", m.key)
                     streams[id] = StreamRef(snap.sourceId, m.locator)
+                    if (m.adult || m.genres.any(Parental::isAdultLabel)) adult += id
                     movies += Movie(
                         id = id, title = m.title, year = m.year ?: 0, durationMinutes = m.durationMinutes ?: 0,
                         genres = m.genres, synopsis = m.synopsis, directors = m.directors, cast = m.cast,
@@ -96,6 +133,7 @@ class CatalogIndex(
                 for (s in snap.series) {
                     val id = mediaId(snap.sourceId, "s", s.key)
                     rawSeries[id] = snap.sourceId to s
+                    if (s.adult || s.genres.any(Parental::isAdultLabel)) adult += id
                     series += toSeries(snap.sourceId, id, s, s.episodes, streams)
                 }
             }
@@ -106,13 +144,15 @@ class CatalogIndex(
                 channels += channel(snap, c, next, ChannelPlan.stripDecorations(c.name).ifEmpty { c.name })
             }
             channels.sortBy { it.number }
-            return CatalogIndex(movies, series, channels, streams, rawSeries)
+            // Les épisodes d'une série adulte héritent du masquage.
+            for (s in series) if (s.id in adult) s.seasons.forEach { se -> se.episodes.forEach { adult += it.id } }
+            return CatalogIndex(movies, series, channels, streams, rawSeries, adult)
         }
 
         fun toSeries(sourceId: String, id: MediaId, s: SSeries, episodes: List<SEpisode>?, streams: MutableMap<MediaId, StreamRef>): Series {
             val seasons = episodes.orEmpty().groupBy { it.season }.toSortedMap().map { (number, list) ->
                 Season(number, list.map { e ->
-                    val eid = mediaId(sourceId, "e", s.key + "/" + e.key)
+                    val eid = episodeId(id, e.key)
                     streams[eid] = StreamRef(sourceId, e.locator)
                     Episode(eid, id, e.season, e.number, e.title, e.synopsis, e.durationMinutes ?: 0, e.still?.let(ImageRef::Url))
                 })
@@ -125,14 +165,26 @@ class CatalogIndex(
             )
         }
 
+        private fun hex(text: String): String =
+            MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+
         /**
          * Identifiant AURA stable : jamais l'identifiant brut du fournisseur (ARCHITECTURE §6).
          * Empreinte SHA-256 de la clé fournisseur, préfixée par la source et le type.
          */
-        fun mediaId(sourceId: String, kind: String, key: String): MediaId {
-            val digest = MessageDigest.getInstance("SHA-256").digest("$sourceId|$kind|$key".toByteArray())
-            val hex = digest.take(8).joinToString("") { "%02x".format(it) }
-            return MediaId("s:$sourceId:$kind:$hex")
+        fun mediaId(sourceId: String, kind: String, key: String): MediaId = MediaId("s:$sourceId:$kind:${hex("$sourceId|$kind|$key")}")
+
+        /** Épisode : « s:<source>:e:<empreinte série>.<empreinte épisode> » — la série se retrouve sans charger les épisodes. */
+        fun episodeId(seriesId: MediaId, episodeKey: String): MediaId {
+            val parts = seriesId.value.split(':')
+            return MediaId("s:${parts[1]}:e:${parts[3]}.${hex(seriesId.value + "|" + episodeKey)}")
+        }
+
+        /** Série d'un épisode (pour la reprise après redémarrage). */
+        fun seriesIdOfEpisode(episodeId: MediaId): MediaId? {
+            val parts = episodeId.value.split(':')
+            if (parts.size != 4 || parts[0] != "s" || parts[2] != "e") return null
+            return MediaId("s:${parts[1]}:s:${parts[3].substringBefore('.')}")
         }
     }
 }
@@ -142,6 +194,7 @@ class CatalogIndex(
  *
  * Tant qu'aucune source n'est configurée, [fallback] est utilisé s'il existe (catalogue de
  * démonstration du build « demo ») ; le build « prod » n'a pas de repli : écrans vides.
+ * Les contenus adultes sont masqués tant que [parental] n'est pas déverrouillé.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SourcesCatalog(
@@ -150,50 +203,71 @@ class SourcesCatalog(
     private val favorites: FavoritesRepository,
     private val plan: ChannelPlan?,
     private val fallback: CatalogRepository? = null,
+    private val parental: Parental? = null,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : CatalogRepository {
 
     private val useFallback: Boolean get() = fallback != null && manager.sources.value.isEmpty()
 
     override val isDemo: Boolean get() = useFallback && fallback!!.isDemo
 
-    @Volatile private var cached: Pair<List<SourceSnapshot>, CatalogIndex>? = null
+    private class Cached(val snapshots: List<SourceSnapshot>, val full: CatalogIndex) {
+        val safe: CatalogIndex by lazy { full.withoutAdult() }
+    }
+
+    @Volatile private var cached: Cached? = null
     private val loadedSeries = ConcurrentHashMap<MediaId, Series>()
     private val extraStreams = ConcurrentHashMap<MediaId, StreamRef>()
     private val episodes = ConcurrentHashMap<MediaId, Episode>()
+    private val pendingSeries = ConcurrentHashMap.newKeySet<MediaId>()
+    /** Incrémenté quand des épisodes sont chargés : l'accueil se recalcule (reprise d'épisode). */
+    private val episodesVersion = MutableStateFlow(0)
 
-    private fun snapshots(states: List<SourceState>) = states.mapNotNull { it.snapshot }
+    private val unlocked: Boolean get() = parental?.unlocked?.value ?: true
 
-    private fun indexOf(states: List<SourceState>): CatalogIndex {
-        val snaps = snapshots(states)
-        cached?.let { (key, index) -> if (key.size == snaps.size && key.indices.all { key[it] === snaps[it] }) return index }
-        val index = CatalogIndex.build(snaps, plan)
-        loadedSeries.clear(); extraStreams.clear(); episodes.clear()
-        cached = snaps to index
-        return index
+    private fun cachedFor(states: List<SourceState>): Cached {
+        val snaps = states.mapNotNull { it.snapshot }
+        cached?.let { c -> if (c.snapshots.size == snaps.size && c.snapshots.indices.all { c.snapshots[it] === snaps[it] }) return c }
+        val c = Cached(snaps, CatalogIndex.build(snaps, plan))
+        loadedSeries.clear(); extraStreams.clear(); episodes.clear(); pendingSeries.clear()
+        cached = c
+        return c
     }
+
+    private fun visible(states: List<SourceState>): CatalogIndex = cachedFor(states).let { if (unlocked) it.full else it.safe }
 
     private suspend fun index(): CatalogIndex = withContext(Dispatchers.Default) {
         manager.loaded.first { it }
-        indexOf(manager.sources.value)
+        visible(manager.sources.value)
     }
+
+    private fun isHidden(id: MediaId): Boolean = !unlocked && cached?.full?.adult?.let { id in it } == true
 
     override fun home(): Flow<HomeContent> =
         manager.loaded.filter { it }.flatMapLatest { manager.sources }.map { list -> list.map { it.snapshot } to list.isEmpty() }
             .distinctUntilChanged { a, b -> a.second == b.second && a.first.size == b.first.size && a.first.indices.all { a.first[it] === b.first[it] } }
             .flatMapLatest { (_, empty) ->
                 if (empty && fallback != null) fallback.home()
-                else combine(progress.observeAll(), favorites.observe()) { progressMap, favs ->
-                    buildHome(indexOf(manager.sources.value), progressMap, favs)
+                else combine(
+                    progress.observeAll(), favorites.observe(), parental?.unlocked ?: flowOf(true), episodesVersion,
+                ) { progressMap, favs, _, _ ->
+                    buildHome(visible(manager.sources.value), progressMap, favs)
                 }
             }
             .flowOn(Dispatchers.Default)
 
-    private fun buildHome(index: CatalogIndex, progressMap: Map<MediaId, com.aura.tv.model.WatchProgress>, favs: Set<MediaId>): HomeContent {
+    private fun buildHome(index: CatalogIndex, progressMap: Map<MediaId, WatchProgress>, favs: Set<MediaId>): HomeContent {
         val all: List<MediaItem> = index.movies + index.series
         val recent = all.filter { it.addedAtMillis != null }.sortedByDescending { it.addedAtMillis }.ifEmpty { all }
-        val resume = progressMap.values.filter { it.isResumable }.sortedByDescending { it.updatedAtMillis }.mapNotNull { p ->
-            index.moviesById[p.mediaId]?.let { HomeTile.Resume(it, null, p) }
-                ?: episodes[p.mediaId]?.let { ep -> index.seriesById[ep.seriesId]?.let { HomeTile.Resume(it, ep, p) } }
+        val resume = progressMap.values.filter { it.isResumable && !isHidden(it.mediaId) }.sortedByDescending { it.updatedAtMillis }.mapNotNull { p ->
+            index.moviesById[p.mediaId]?.let { return@mapNotNull HomeTile.Resume(it, null, p) }
+            val ep = episodes[p.mediaId]
+            if (ep != null) return@mapNotNull index.seriesById[ep.seriesId]?.let { HomeTile.Resume(it, ep, p) }
+            // Épisode d'une série pas encore chargée (après redémarrage) : chargement en arrière-plan.
+            CatalogIndex.seriesIdOfEpisode(p.mediaId)?.takeIf { it in index.seriesById && pendingSeries.add(it) }?.let { sid ->
+                scope.launch { runCatching { seriesById(sid) }; episodesVersion.value++ }
+            }
+            null
         }
         val now = System.currentTimeMillis()
         val live = index.channels.sortedWith(compareBy({ ch -> if (ch.programs.any { it.isOnAir(now) }) 0 else 1 }, { it.number }))
@@ -218,9 +292,9 @@ class SourcesCatalog(
     override suspend fun movie(id: MediaId): Movie? = fallbackOr({ it.movie(id) }) { index().moviesById[id] }
 
     override suspend fun seriesById(id: MediaId): Series? = fallbackOr({ it.seriesById(id) }) {
-        loadedSeries[id]?.let { return@fallbackOr it }
         val index = index()
         val base = index.seriesById[id] ?: return@fallbackOr null
+        loadedSeries[id]?.let { return@fallbackOr it }
         val (sourceId, raw) = index.rawSeries[id] ?: return@fallbackOr base
         val list = runCatching { manager.episodes(sourceId, raw) }.getOrNull() ?: return@fallbackOr base
         val full = CatalogIndex.toSeries(sourceId, id, raw, list, extraStreams)
@@ -230,20 +304,21 @@ class SourcesCatalog(
     }
 
     override suspend fun episode(id: MediaId): Episode? = fallbackOr({ it.episode(id) }) {
-        episodes[id] ?: index().series.firstNotNullOfOrNull { s -> s.seasons.firstNotNullOfOrNull { se -> se.episodes.firstOrNull { it.id == id } } }
+        val sid = CatalogIndex.seriesIdOfEpisode(id) ?: return@fallbackOr null
+        if (isHidden(sid)) return@fallbackOr null
+        episodes[id] ?: seriesById(sid)?.seasons?.firstNotNullOfOrNull { se -> se.episodes.firstOrNull { it.id == id } }
     }
 
     override suspend fun search(query: String): List<MediaItem> = fallbackOr({ it.search(query) }) {
-        val q = query.normalized()
-        if (q.isEmpty()) return@fallbackOr emptyList()
-        val index = index()
-        (index.movies + index.series).asSequence()
-            .filter { item -> item.title.normalized().contains(q) || item.genres.any { it.normalized().contains(q) } }
-            .take(SEARCH_LIMIT).toList()
+        index().search(query, SEARCH_LIMIT)
     }
 
     override suspend fun playbackUri(id: MediaId): String? = fallbackOr({ it.playbackUri(id) }) {
-        val ref = index().streams[id] ?: extraStreams[id] ?: return@fallbackOr null
+        val index = index()
+        // Épisodes chargés à la demande : refusés si leur série est masquée (contrôle parental).
+        val ref = index.streams[id]
+            ?: extraStreams[id]?.takeIf { CatalogIndex.seriesIdOfEpisode(id)?.let { sid -> !isHidden(sid) } ?: true }
+            ?: return@fallbackOr null
         manager.streamUrl(ref.sourceId, ref.locator)
     }
 
@@ -251,9 +326,6 @@ class SourcesCatalog(
         manager.loaded.first { it }
         return if (useFallback) onFallback(fallback!!) else block()
     }
-
-    private fun String.normalized() =
-        Normalizer.normalize(this, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase().trim()
 
     companion object {
         const val ROW_LIMIT = 40

@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -50,7 +51,7 @@ import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
 
-/** Réglages : gestion des sources de l'utilisateur (ajout, synchronisation, suppression). */
+/** Réglages : sources de l'utilisateur (ajout, synchronisation, suppression) et contrôle parental. */
 @Composable
 fun SettingsScreen(navigator: AuraNavigator) {
     val container = LocalAppContainer.current
@@ -60,11 +61,12 @@ fun SettingsScreen(navigator: AuraNavigator) {
     val scope = rememberCoroutineScope()
     var confirmDelete by remember { mutableStateOf<String?>(null) }
 
+    // Liste coupée sous la barre du haut : le texte ne passe jamais derrière les onglets en défilant.
     LazyColumn(
-        Modifier.fillMaxSize().testTag("settings"),
+        Modifier.fillMaxSize().padding(top = TopBarHeight).clipToBounds().testTag("settings"),
         contentPadding = PaddingValues(
             start = AuraTvMetrics.SafeHorizontal, end = AuraTvMetrics.SafeHorizontal,
-            top = TopBarHeight + 20.dp, bottom = 40.dp,
+            top = 20.dp, bottom = 40.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -111,6 +113,11 @@ fun SettingsScreen(navigator: AuraNavigator) {
                 },
                 buttonModifier = { key -> with(entry) { Modifier.remembered("$id:$key") } },
             )
+        }
+        container.parental?.let { parental ->
+            item {
+                ParentalSection(parental) { key -> with(entry) { Modifier.remembered("parental:$key") } }
+            }
         }
         item {
             Text(

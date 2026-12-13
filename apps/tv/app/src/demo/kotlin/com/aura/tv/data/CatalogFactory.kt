@@ -3,16 +3,20 @@ package com.aura.tv.data
 import android.content.Context
 import com.aura.tv.AppContainer
 import com.aura.tv.model.ChannelPlan
-import com.aura.tv.model.InMemoryFavoritesRepository
+import com.aura.tv.sources.FileFavoritesRepository
+import com.aura.tv.sources.FileProgressRepository
+import com.aura.tv.sources.Parental
 import com.aura.tv.sources.SourcesCatalog
 import com.aura.tv.sources.Vault
-import com.aura.tv.model.InMemoryProgressRepository
+import java.io.File
 import com.aura.tv.model.MediaId
 import com.aura.tv.model.WatchProgress
 
 /**
  * Build « demo » : catalogue de démonstration avec quelques progressions pour illustrer la reprise.
  * Dès qu'une vraie source est ajoutée dans Réglages, elle remplace la démonstration.
+ * Progression et « Ma liste » sont enregistrées sur l'appareil ; les valeurs d'exemple ne servent
+ * qu'au tout premier lancement (fichiers absents).
  */
 object CatalogFactory {
     fun create(
@@ -22,7 +26,9 @@ object CatalogFactory {
         vault: Vault? = null,
     ): AppContainer {
         val min = 60_000L
-        val progress = InMemoryProgressRepository(
+        val dir = context.filesDir
+        val progress = FileProgressRepository(
+            File(dir, "progress.json"),
             listOf(
                 WatchProgress(MediaId("demo:movie:spring"), 3 * min + 20_000, 8 * min, now - 3_600_000),
                 WatchProgress(MediaId("demo:series:caminandes:s1e1"), 2 * min, 2 * min, now - 7_200_000),
@@ -31,10 +37,11 @@ object CatalogFactory {
                 WatchProgress(MediaId("demo:movie:charge"), 1 * min + 40_000, 4 * min, now - 172_800_000),
             ),
         )
-        val favorites = InMemoryFavoritesRepository(setOf(MediaId("demo:movie:wingit"), MediaId("demo:series:caminandes"), MediaId("demo:movie:singularity")))
+        val favorites = FileFavoritesRepository(File(dir, "favorites.json"), setOf(MediaId("demo:movie:wingit"), MediaId("demo:series:caminandes"), MediaId("demo:movie:singularity")))
         val plan = ChannelPlan.free()
         val sources = if (vault != null) createSourceManager(context, vault, clock) else createSourceManager(context, clock = clock)
-        val catalog = SourcesCatalog(sources, progress, favorites, plan, fallback = DemoCatalog(progress, favorites, clock))
-        return AppContainer(catalog, progress, favorites, sources, plan)
+        val parental = Parental(File(dir, "parental.json"), clock)
+        val catalog = SourcesCatalog(sources, progress, favorites, plan, fallback = DemoCatalog(progress, favorites, clock), parental = parental)
+        return AppContainer(catalog, progress, favorites, sources, plan, parental)
     }
 }

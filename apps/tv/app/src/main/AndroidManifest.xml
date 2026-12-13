@@ -8,6 +8,7 @@
     <uses-feature android:name="android.software.leanback" android:required="true" />
 
     <application
+        android:largeHeap="true"
         android:name=".AuraApplication"
         android:allowBackup="false"
         android:banner="@drawable/aura_banner"

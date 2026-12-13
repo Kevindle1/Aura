@@ -7,6 +7,9 @@
 
 ## 2. Identifiants des sources
 - **TV / Android** (implémenté, ADR 016) : chiffrés AES-256-GCM avec une clé Android Keystore non exportable (`KeystoreVault`). Sur disque : `sources.json` sans aucun secret ; `secrets/<id>.bin` et `cache/<id>.bin` chiffrés. `allowBackup=false`. Jellyfin/Emby : le mot de passe sert une seule fois à obtenir un jeton ; seul le jeton est conservé.
+- Cache du catalogue : **chiffrement par enveloppe** (`SealedFiles`) — clé de données AES-256 aléatoire scellée par la clé Keystore, contenu chiffré AES-GCM par blocs de 256 Kio (index et dernier bloc authentifiés : toute altération ou troncature est détectée et le cache est ignoré puis resynchronisé). Permet de lire / écrire des catalogues de plusieurs dizaines de Mo sans les charger entièrement en mémoire.
+- **Contrôle parental** : le code à 4 chiffres n'est jamais stocké ; seule une empreinte PBKDF2-HMAC-SHA256 salée (60 000 itérations) est écrite dans `parental.json`. Après 5 erreurs, 30 s d'attente. Les contenus adultes sont masqués à chaque démarrage. Limite assumée : un code à 4 chiffres protège des enfants, pas d'un attaquant ayant accès au stockage de l'appareil.
+- Progression et « Ma liste » (`progress.json`, `favorites.json`) : identifiants AURA opaques et positions uniquement, aucun secret ni URL.
 - Les messages d'erreur des connecteurs ne contiennent jamais d'URL (test automatisé `unreachableServerMessageHasNoCredentials`) ; `SourceSecrets.toString()` est masqué ; le formulaire masque le mot de passe et le paramètre `password=` des adresses.
 - Aucun secret n'est envoyé ailleurs qu'au serveur de la source choisi par l'utilisateur (pas d'AURA Cloud, pas de TMDb). La lecture se fait directement entre le téléviseur et ce serveur : AURA ne relaie aucun flux.
 - HTTP en clair autorisé (serveurs locaux, IPTV) : chaque source HTTP est signalée « Connexion non chiffrée » dans Réglages.
@@ -14,6 +17,8 @@
 - **Synchronisation optionnelle des sources** (étape 5+) : coffre chiffré de bout en bout.
   Clé de coffre aléatoire, chiffrée par une clé dérivée d'une **phrase de récupération** (Argon2id) et par la clé publique de chaque appareil associé. Le serveur ne stocke que `vault_blob` opaque. Perdre la phrase = perdre le coffre (assumé, documenté à l'utilisateur).
 - Les URLs Xtream contiennent `username/password` dans le chemin : un **intercepteur de redaction** remplace ces segments par `***` dans tous les logs, rapports de crash et messages d'erreur affichés.
+
+- **Signature de l'APK** : la clé de publication n'est jamais versionnée (`*.jks`, `keystore.properties` ignorés par Git) ; elle est fournie par variables d'environnement (`AURA_KEYSTORE_FILE`, `AURA_KEYSTORE_PASSWORD`, `AURA_KEY_ALIAS`, `AURA_KEY_PASSWORD`) ou par un fichier local. Sans clé, l'APK release est signé avec la clé de débogage et le build l'annonce.
 
 ## 3. Comptes et sessions
 - Mots de passe : Argon2id ; jeton d'accès JWT 15 min ; refresh token opaque rotatif (détection de réutilisation → révocation de la famille).

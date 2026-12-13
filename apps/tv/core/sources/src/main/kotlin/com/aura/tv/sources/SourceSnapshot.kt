@@ -28,6 +28,8 @@ data class SChannel(
     val logo: String? = null,
     val epgId: String? = null,
     val locator: String,
+    /** Contenu signalé « adulte » par le fournisseur (en plus de la détection par catégorie). */
+    val adult: Boolean = false,
 )
 
 @Serializable
@@ -44,6 +46,7 @@ data class SMovie(
     val backdrop: String? = null,
     val addedAtMillis: Long? = null,
     val locator: String,
+    val adult: Boolean = false,
 )
 
 @Serializable
@@ -60,6 +63,7 @@ data class SSeries(
     val addedAtMillis: Long? = null,
     /** `null` = épisodes chargés à la demande (Xtream, Jellyfin, Emby). */
     val episodes: List<SEpisode>? = null,
+    val adult: Boolean = false,
 )
 
 @Serializable

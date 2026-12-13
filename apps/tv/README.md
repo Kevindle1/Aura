@@ -42,8 +42,19 @@ Secrets chiffrés par le Keystore Android ; voir `docs/SECURITY.md` §2 et ADR 0
 ```bash
 cd apps/tv
 ./gradlew :app:assembleDemoDebug      # APK de démonstration → app/build/outputs/apk/demo/debug/
-./gradlew :app:assembleProdRelease    # APK prod minifié (R8), signé avec la clé de debug pour les tests
+./gradlew :app:assembleProdRelease    # APK prod minifié (R8), version 0.2.0
 ```
+
+Signature de l'APK release : copier `keystore.properties.example` en `keystore.properties` (ignoré par Git)
+ou définir `AURA_KEYSTORE_FILE`, `AURA_KEYSTORE_PASSWORD`, `AURA_KEY_ALIAS`, `AURA_KEY_PASSWORD`.
+Sans clé, l'APK est signé avec la clé de débogage (installable pour tester, pas publiable) et Gradle l'indique.
+
+## Contrôle parental et données de l'appareil
+
+- **Réglages › Contrôle parental** : les contenus adultes (catégories « Adultes », « XXX », « +18 »…, drapeaux des
+  serveurs) sont masqués par défaut. Créer un code à 4 chiffres (touches 0–9 de la télécommande ou pavé à l'écran),
+  puis « Afficher les contenus adultes » jusqu'au prochain redémarrage. Code oublié : effacer les données d'AURA.
+- Progression de lecture et « Ma liste » sont enregistrées sur le téléviseur et conservées après redémarrage.
 
 ## Installer sur le téléviseur Philips
 
@@ -60,6 +71,7 @@ cd apps/tv
 
 ```bash
 ./gradlew :core:model:test                    # logique pure (formats, progression, EPG)
+./gradlew :core:sources:test                  # connecteurs, stockage chiffré, contrôle parental, charge 100k
 ./gradlew :app:testDemoDebugUnitTest          # Robolectric : navigation D-pad, logique, captures
 ./gradlew :app:recordRoborazziDemoDebug       # régénère les captures de référence dans app/screenshots/
 ```

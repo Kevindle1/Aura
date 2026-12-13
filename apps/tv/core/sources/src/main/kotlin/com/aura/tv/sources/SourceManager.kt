@@ -12,6 +12,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.encodeToStream
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -59,6 +61,7 @@ class SourceManager(
 ) {
     private val connectors = connectors.associateBy { it.type }
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+    private val sealedFiles = SealedFiles(vault)
     private val mutex = Mutex()
     private val secrets = ConcurrentHashMap<String, SourceSecrets>()
     private val episodeCache = ConcurrentHashMap<String, List<SEpisode>>()
@@ -93,11 +96,8 @@ class SourceManager(
         }.getOrDefault(emptyList())
         val states = configs.map { config ->
             runCatching { secrets[config.id] = json.decodeFromString(SourceSecrets.serializer(), String(vault.open(secretFile(config.id).readBytes()))) }
-            val snapshot = runCatching {
-                cacheFile(config.id).takeIf { it.exists() }?.let {
-                    json.decodeFromString(SourceSnapshot.serializer(), String(vault.open(it.readBytes())))
-                }
-            }.getOrNull()
+            // Cache illisible (ancien format, clé perdue) : on l'ignore, la source sera resynchronisée.
+            val snapshot = runCatching { readCache(config.id) }.getOrNull()
             when {
                 secrets[config.id] == null -> SourceState(config, SourceState.Status.ERROR, snapshot,
                     "Identifiants illisibles sur cet appareil : supprimez puis ajoutez à nouveau la source.")
@@ -122,7 +122,7 @@ class SourceManager(
         mutex.withLock {
             withContext(Dispatchers.IO) {
                 writeSealed(secretFile(id), json.encodeToString(SourceSecrets.serializer(), connected.secrets))
-                writeSealed(cacheFile(id), json.encodeToString(SourceSnapshot.serializer(), snapshot))
+                writeCache(id, snapshot)
                 secrets[id] = connected.secrets
                 state.update { it + added }
                 saveConfigs()
@@ -138,7 +138,7 @@ class SourceManager(
         replace(id) { it.copy(status = SourceState.Status.SYNCING, error = null) }
         try {
             val snapshot = connector.fetch(current.config, secret, clock())
-            withContext(Dispatchers.IO) { writeSealed(cacheFile(id), json.encodeToString(SourceSnapshot.serializer(), snapshot)) }
+            withContext(Dispatchers.IO) { writeCache(id, snapshot) }
             episodeCache.keys.removeIf { it.startsWith("$id/") }
             replace(id) { it.copy(status = SourceState.Status.READY, snapshot = snapshot, error = null) }
         } catch (e: SourceException) {
@@ -191,6 +191,16 @@ class SourceManager(
         val tmp = File(dir, "sources.json.tmp")
         tmp.writeText(json.encodeToString(ListSerializer(SourceConfig.serializer()), state.value.map { it.config }))
         tmp.renameTo(configFile)
+    }
+
+    /** Cache en flux (mémoire bornée même pour 100 000 titres). */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    private fun writeCache(id: String, snapshot: SourceSnapshot) =
+        sealedFiles.write(cacheFile(id)) { out -> json.encodeToStream(SourceSnapshot.serializer(), snapshot, out) }
+
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    private fun readCache(id: String): SourceSnapshot? = cacheFile(id).takeIf { it.exists() }?.let { f ->
+        sealedFiles.read(f) { json.decodeFromStream(SourceSnapshot.serializer(), it) }
     }
 
     private fun writeSealed(file: File, text: String) {

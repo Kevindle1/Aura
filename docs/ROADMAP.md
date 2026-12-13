@@ -34,7 +34,7 @@ L'étape 1a (maquettes HTML) a été sautée à votre demande : la DA est évalu
 | Fiche film (Reprendre / Depuis le début / Ma liste, suggestions) | Testée | Capture 06, test de navigation |
 | Fiche série (prochain épisode, saisons, épisodes) | Testée | Capture 07, test logique |
 | Lecteur Media3 (contrôles, ±10 s, pistes audio/sous-titres, format) | Implémentée | Capture 08 (contrôles seulement) ; **lecture réelle non vérifiée** |
-| Sauvegarde de la progression (toutes les 10 s + à la sortie) | Implémentée | Règle de fusion testée ; persistance en mémoire uniquement |
+| Sauvegarde de la progression (toutes les 10 s + à la sortie) | Testée | Règle de fusion + fichier `progress.json` relu après redémarrage (`StorageTest`, `ParentalUiTest`) ; non vérifié sur appareil |
 | Variante `prod` sans contenu fictif (états vides) | Testée | Capture 09, `assembleProdRelease` |
 | Rangée « Plateformes » à l'accueil + carte AURA (catalogue complet) | Testée | Capture 10, test de navigation |
 | Pages plateforme aux couleurs de la plateforme ; catalogue complet | Testée | Captures 11–13, tests du modèle |
@@ -50,6 +50,9 @@ L'étape 1a (maquettes HTML) a été sautée à votre demande : la DA est évalu
 | Chiffrement des secrets (Keystore AES-GCM) | Implémentée | Contrat testé avec un coffre de test (Robolectric n'a pas de Keystore) ; **non vérifié sur appareil** |
 | Démo remplacée par les vraies sources dès la première ajoutée | Testée | `SourcesUiTest` |
 | Lecture réelle des flux des sources (TS, HLS, MKV…) | **Prévue** | À valider sur la Philips avec vos sources |
-| Progression / favoris persistants | **Prévue** | En mémoire seulement pour l'instant |
+| Progression / « Ma liste » persistantes (fichiers de l'appareil, 2 000 reprises max.) ; reprise d'un épisode après redémarrage | Testée | `StorageTest`, `ScaleAndResumeTest`, `ParentalUiTest` ; non vérifié sur appareil |
+| Gros catalogues : lecture JSON / M3U en flux, Jellyfin paginé, cache chiffré par blocs, recherche indexée | Testée | `ScaleAndResumeTest` : 100 000 films + 20 000 chaînes + 10 000 séries sous 256 Mo (ajout ≈ 2,3 s, relecture ≈ 0,7 s, recherche ≈ 0,4 s sur la machine de build) ; **à mesurer sur la Philips** |
+| Contrôle parental : contenus adultes masqués par défaut, code à 4 chiffres (PBKDF2), blocage 30 s après 5 erreurs | Testée | `ParentalTest`, `ParentalUiTest`, captures 25–27 ; détection par catégories/drapeaux, **non exhaustive** |
+| Build de production : version 0.2.0, signature par clé externe (variables d'environnement ou `keystore.properties` hors Git), règles R8 kotlinx-serialization | Implémentée | APK release construit et signé avec une clé de test, sérialiseurs vérifiés dans le dex ; **APK minifié non lancé sur un appareil** (pas d'émulateur ici) |
 | Portails Stalker / MAG | Exclue | ADR 015 |
 | Tout ce qui précède sur la Philips | **Prévue** | Installation adb à faire |

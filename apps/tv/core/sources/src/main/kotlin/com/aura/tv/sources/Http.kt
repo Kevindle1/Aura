@@ -3,7 +3,10 @@ package com.aura.tv.sources
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.DecodeSequenceMode
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeToSequence
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -40,6 +43,33 @@ class SourceHttp(client: OkHttpClient? = null) {
 
     suspend fun getJson(url: HttpUrl, headers: Headers = Headers.headersOf()): JsonElement =
         get(url, headers) { stream -> parseJson(stream) }
+
+    /**
+     * Tableau JSON lu élément par élément : un catalogue Xtream de 100 000 films n'est jamais
+     * chargé d'un bloc en mémoire (texte + arbre JSON dépasseraient la mémoire d'un téléviseur).
+     */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    suspend fun <T> getJsonArray(url: HttpUrl, headers: Headers = Headers.headersOf(), map: (JsonObject) -> T?): List<T> =
+        get(url, headers) { stream ->
+            val result = ArrayList<T>()
+            try {
+                val buffered = java.io.BufferedInputStream(stream)
+                buffered.mark(64)
+                // Certains serveurs renvoient {} ou une erreur au lieu d'un tableau vide.
+                var first: Int
+                do { first = buffered.read() } while (first != -1 && first.toChar().isWhitespace())
+                if (first != '['.code) return@get result
+                buffered.reset()
+                json.decodeToSequence(buffered, JsonElement.serializer(), DecodeSequenceMode.ARRAY_WRAPPED).forEach { e ->
+                    (e as? JsonObject)?.let(map)?.let(result::add)
+                }
+            } catch (e: kotlinx.serialization.SerializationException) {
+                throw SourceException(SourceException.Kind.BAD_FORMAT, "Réponse illisible du serveur (JSON attendu).", e)
+            } catch (e: IllegalArgumentException) {
+                throw SourceException(SourceException.Kind.BAD_FORMAT, "Réponse illisible du serveur (JSON attendu).", e)
+            }
+            result
+        }
 
     suspend fun postJson(url: HttpUrl, payload: String, headers: Headers): JsonElement =
         execute(

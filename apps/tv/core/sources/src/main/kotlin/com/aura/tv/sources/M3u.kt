@@ -23,6 +23,12 @@ object M3u {
 
     fun parse(reader: Reader): M3uPlaylist {
         val entries = ArrayList<M3uEntry>()
+        val epg = parse(reader) { entries += it }
+        return M3uPlaylist(entries, epg)
+    }
+
+    /** Lecture en flux : chaque entrée est transmise dès qu'elle est lue (playlists de 100 000 lignes). */
+    fun parse(reader: Reader, onEntry: (M3uEntry) -> Unit): List<String> {
         val epg = ArrayList<String>()
         var pendingName: String? = null
         var pendingAttrs: Map<String, String> = emptyMap()
@@ -51,14 +57,14 @@ object M3u {
                         if (name != null) {
                             val attrs = if (pendingGroup != null && "group-title" !in pendingAttrs)
                                 pendingAttrs + ("group-title" to pendingGroup!!) else pendingAttrs
-                            entries += M3uEntry(name.trim(), line, attrs)
+                            onEntry(M3uEntry(name.trim(), line, attrs))
                         }
                         pendingName = null; pendingAttrs = emptyMap(); pendingGroup = null
                     }
                 }
             }
         }
-        return M3uPlaylist(entries, epg.distinct())
+        return epg.distinct()
     }
 
     private fun nameAfterComma(line: String): String {
@@ -120,15 +126,33 @@ class M3uConnector(private val http: SourceHttp) : SourceConnector {
 
     override suspend fun fetch(config: SourceConfig, secrets: SourceSecrets, nowMillis: Long): SourceSnapshot {
         val url = SourceHttp.parseUserUrl(secrets.playlistUrl)
-        val playlist = http.get(url) { M3u.parse(it.reader(Charsets.UTF_8)) }
-        if (playlist.entries.isEmpty()) {
-            throw SourceException(SourceException.Kind.BAD_FORMAT, "La playlist est vide ou n'est pas au format M3U.")
-        }
         val channels = ArrayList<SChannel>()
         val movies = ArrayList<SMovie>()
         val episodes = LinkedHashMap<String, MutableList<Pair<M3uEntry, M3u.EpisodeName>>>()
         val seriesNames = HashMap<String, String>()
-        for (e in playlist.entries) {
+        val epgUrls = http.get(url) { stream -> M3u.parse(stream.reader(Charsets.UTF_8)) { e -> add(e, channels, movies, episodes, seriesNames) } }
+        if (channels.isEmpty() && movies.isEmpty() && episodes.isEmpty()) {
+            throw SourceException(SourceException.Kind.BAD_FORMAT, "La playlist est vide ou n'est pas au format M3U.")
+        }
+        val playlist = M3uPlaylist(emptyList(), epgUrls)
+        val series = buildSeries(episodes, seriesNames)
+
+        val epgUrl = secrets.epgUrl.ifEmpty { playlist.epgUrls.firstOrNull().orEmpty() }
+        val programs = if (epgUrl.isNotEmpty() && channels.isNotEmpty()) {
+            runCatching { loadGuide(epgUrl, channels, nowMillis) }.getOrDefault(emptyMap())
+        } else emptyMap()
+
+        return SourceSnapshot(config.id, nowMillis, channels, movies, series, programs)
+    }
+
+    private fun add(
+        e: M3uEntry,
+        channels: MutableList<SChannel>,
+        movies: MutableList<SMovie>,
+        episodes: MutableMap<String, MutableList<Pair<M3uEntry, M3u.EpisodeName>>>,
+        seriesNames: MutableMap<String, String>,
+    ) {
+        run {
             when (M3u.classify(e)) {
                 M3u.Kind.LIVE -> channels += SChannel(e.url, e.name, e.group, e.logo, e.tvgId, e.url)
                 M3u.Kind.MOVIE -> {
@@ -143,7 +167,13 @@ class M3uConnector(private val http: SourceHttp) : SourceConnector {
                 }
             }
         }
-        val series = episodes.map { (key, list) ->
+    }
+
+    private fun buildSeries(
+        episodes: Map<String, List<Pair<M3uEntry, M3u.EpisodeName>>>,
+        seriesNames: Map<String, String>,
+    ): List<SSeries> {
+        return episodes.map { (key, list) ->
             val first = list.first().first
             SSeries(
                 key = key,
@@ -155,13 +185,6 @@ class M3uConnector(private val http: SourceHttp) : SourceConnector {
                 }.distinctBy { it.season to it.number }.sortedWith(compareBy({ it.season }, { it.number })),
             )
         }
-
-        val epgUrl = secrets.epgUrl.ifEmpty { playlist.epgUrls.firstOrNull().orEmpty() }
-        val programs = if (epgUrl.isNotEmpty() && channels.isNotEmpty()) {
-            runCatching { loadGuide(epgUrl, channels, nowMillis) }.getOrDefault(emptyMap())
-        } else emptyMap()
-
-        return SourceSnapshot(config.id, nowMillis, channels, movies, series, programs)
     }
 
     /** Le guide est facultatif : une erreur de guide n'empêche pas d'utiliser la playlist. */

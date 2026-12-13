@@ -5,3 +5,6 @@ local.properties
 *.apk
 !**/src/**
 out/
+
+# Clé de publication Android (jamais versionnée)
+keystore.properties

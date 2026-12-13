@@ -65,21 +65,33 @@ class JellyfinConnector(private val http: SourceHttp, override val type: SourceT
         )
     }
 
-    private suspend fun items(config: SourceConfig, secrets: SourceSecrets, build: HttpUrl.Builder.() -> Unit): List<JsonObject> {
-        val url = root(config.serverUrl).newBuilder().addPathSegment("Users").addPathSegment(config.remoteUserId).addPathSegment("Items")
-            .apply(build).build()
-        val res = http.getJson(url, authHeaders(config.id, secrets.accessToken)) as? JsonObject
-        return (res?.get("Items") as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+    /** Lecture par pages de [PAGE] éléments : bibliothèques volumineuses sans réponse géante. */
+    private suspend fun <T> items(config: SourceConfig, secrets: SourceSecrets, build: HttpUrl.Builder.() -> Unit, map: (JsonObject) -> T?): List<T> {
+        val out = ArrayList<T>()
+        var start = 0
+        while (true) {
+            val url = root(config.serverUrl).newBuilder().addPathSegment("Users").addPathSegment(config.remoteUserId).addPathSegment("Items")
+                .apply(build)
+                .addQueryParameter("StartIndex", start.toString()).addQueryParameter("Limit", PAGE.toString())
+                .build()
+            val res = http.getJson(url, authHeaders(config.id, secrets.accessToken)) as? JsonObject
+            val page = (res?.get("Items") as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+            page.mapNotNullTo(out, map)
+            val total = res?.str("TotalRecordCount")?.toIntOrNull()
+            start += page.size
+            if (page.size < PAGE || (total != null && start >= total)) break
+        }
+        return out
     }
 
     override suspend fun fetch(config: SourceConfig, secrets: SourceSecrets, nowMillis: Long): SourceSnapshot {
         val base = root(config.serverUrl)
-        val fields = "Overview,Genres,People,DateCreated,ProductionYear"
-        val movies = items(config, secrets) {
+        val fields = "Overview,Genres,People,DateCreated,ProductionYear,OfficialRating"
+        val movies = items(config, secrets, {
             addQueryParameter("IncludeItemTypes", "Movie"); addQueryParameter("Recursive", "true")
             addQueryParameter("Fields", fields); addQueryParameter("SortBy", "SortName")
-        }.mapNotNull { m ->
-            val id = m.str("Id") ?: return@mapNotNull null
+        }) { m ->
+            val id = m.str("Id") ?: return@items null
             val people = m["People"] as? JsonArray
             SMovie(
                 key = id,
@@ -94,13 +106,14 @@ class JellyfinConnector(private val http: SourceHttp, override val type: SourceT
                 backdrop = backdrop(base, id, m),
                 addedAtMillis = m.str("DateCreated")?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() },
                 locator = id,
+                adult = m.str("OfficialRating")?.let { it.equals("XXX", true) || it.equals("X", true) || it == "FR-18" } == true,
             )
         }
-        val series = items(config, secrets) {
+        val series = items(config, secrets, {
             addQueryParameter("IncludeItemTypes", "Series"); addQueryParameter("Recursive", "true")
             addQueryParameter("Fields", fields); addQueryParameter("SortBy", "SortName")
-        }.mapNotNull { s ->
-            val id = s.str("Id") ?: return@mapNotNull null
+        }) { s ->
+            val id = s.str("Id") ?: return@items null
             val people = s["People"] as? JsonArray
             SSeries(
                 key = id,
@@ -160,6 +173,8 @@ class JellyfinConnector(private val http: SourceHttp, override val type: SourceT
         this.orEmpty().mapNotNull { it as? JsonObject }.filter { it.str("Type") == type }.mapNotNull { it.str("Name") }
 
     companion object {
+        const val PAGE = 1000
+
         fun root(raw: String): HttpUrl {
             val url = SourceHttp.parseUserUrl(raw)
             val segments = url.pathSegments.filter { it.isNotEmpty() && it != "web" && !it.startsWith("index.html") }
