@@ -108,18 +108,28 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
             )
         }
 
-        val programs = if (channels.isNotEmpty()) runCatching {
-            val epgIds = channels.mapNotNull { it.epgId?.lowercase() }.toSet()
-            report("Guide des programmes…")
-            val guide = http.get(xmltv(base, u, p)) { stream ->
-                Xmltv.parse(stream.reader(Charsets.UTF_8), nowMillis - SourceConnector.EPG_PAST_MS, nowMillis + SourceConnector.EPG_FUTURE_MS) { id, _ ->
-                    id.lowercase() in epgIds
-                }
-            }
-            M3uConnector.matchGuide(guide, channels)
-        }.getOrDefault(emptyMap()) else emptyMap()
+        val programs = if (guideDeferred()) emptyMap() else guideFor(config, secrets, channels, nowMillis)
 
         return SourceSnapshot(config.id, nowMillis, channels, movies, series, programs)
+    }
+
+    /** Guide xmltv.php, limité aux chaînes de l'abonnement. Facultatif : une erreur donne un guide vide. */
+    override suspend fun guide(config: SourceConfig, secrets: SourceSecrets, snapshot: SourceSnapshot, nowMillis: Long) =
+        guideFor(config, secrets, snapshot.channels, nowMillis)
+
+    private suspend fun guideFor(config: SourceConfig, secrets: SourceSecrets, channels: List<SChannel>, nowMillis: Long): Map<String, List<SProgram>> {
+        if (channels.isEmpty()) return emptyMap()
+        val base = baseUrl(config.serverUrl)
+        val report = progressReporter()
+        return guideOrEmpty {
+            val epgIds = channels.mapNotNull { it.epgId?.lowercase() }.toSet()
+            val limits = GuideLimits.forChannels(epgIds.size)
+            report("Guide des programmes…")
+            val guide = http.get(xmltv(base, config.username, secrets.password)) { stream ->
+                limits.parse(GuideStream(stream, report).reader(Charsets.UTF_8), nowMillis) { id, _ -> id.lowercase() in epgIds }
+            }
+            M3uConnector.matchGuide(guide, channels)
+        }
     }
 
     override suspend fun episodes(config: SourceConfig, secrets: SourceSecrets, series: SSeries): List<SEpisode> {

@@ -144,12 +144,19 @@ class M3uConnector(private val http: SourceHttp) : SourceConnector {
         val series = buildSeries(episodes, seriesNames)
 
         val epgUrl = secrets.epgUrl.ifEmpty { playlist.epgUrls.firstOrNull().orEmpty() }
-        val programs = if (epgUrl.isNotEmpty() && channels.isNotEmpty()) {
-            report("Guide des programmes…")
-            runCatching { loadGuide(epgUrl, channels, nowMillis) }.getOrDefault(emptyMap())
-        } else emptyMap()
+        val programs = if (guideDeferred()) emptyMap() else guideFrom(epgUrl, channels, nowMillis)
 
-        return SourceSnapshot(config.id, nowMillis, channels, movies, series, programs)
+        return SourceSnapshot(config.id, nowMillis, channels, movies, series, programs, epgHint = epgUrl.takeIf { secrets.epgUrl.isEmpty() && it.isNotEmpty() })
+    }
+
+    /** Guide saisi, sinon celui annoncé par la playlist (retenu dans [SourceSnapshot.epgHint]). */
+    override suspend fun guide(config: SourceConfig, secrets: SourceSecrets, snapshot: SourceSnapshot, nowMillis: Long) =
+        guideFrom(secrets.epgUrl.ifEmpty { snapshot.epgHint.orEmpty() }, snapshot.channels, nowMillis)
+
+    private suspend fun guideFrom(epgUrl: String, channels: List<SChannel>, nowMillis: Long): Map<String, List<SProgram>> {
+        if (epgUrl.isEmpty() || channels.isEmpty()) return emptyMap()
+        progressReporter()("Guide des programmes…")
+        return guideOrEmpty { loadGuide(epgUrl, channels, nowMillis) }
     }
 
     private fun add(
@@ -200,8 +207,9 @@ class M3uConnector(private val http: SourceHttp) : SourceConnector {
         val url = epgUrl.toHttpUrlOrNull() ?: return emptyMap()
         val byId = channels.filter { it.epgId != null }.groupBy { it.epgId!!.lowercase() }
         val byName = channels.groupBy { ChannelPlan.channelKey(ChannelPlan.stripDecorations(it.name)) }
+        val report = progressReporter()
         val guide = http.get(url) { stream ->
-            Xmltv.parse(stream.reader(Charsets.UTF_8), now - SourceConnector.EPG_PAST_MS, now + SourceConnector.EPG_FUTURE_MS) { id, names ->
+            GuideLimits.forChannels(channels.size).parse(GuideStream(stream, report).reader(Charsets.UTF_8), now) { id, names ->
                 id.lowercase() in byId || names.any { ChannelPlan.channelKey(ChannelPlan.stripDecorations(it)) in byName }
             }
         }

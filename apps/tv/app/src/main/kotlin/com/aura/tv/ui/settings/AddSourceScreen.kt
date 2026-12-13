@@ -174,9 +174,10 @@ private fun SourceForm(type: SourceType, onDone: () -> Unit, onCancel: () -> Uni
                     added.channelCount.takeIf { it > 0 }?.let { plural(it, "chaîne", "chaînes") },
                     added.movieCount.takeIf { it > 0 }?.let { plural(it, "film", "films") },
                     added.seriesCount.takeIf { it > 0 }?.let { plural(it, "série", "séries") },
-                ).joinToString(" · ").ifEmpty { "aucun contenu trouvé" }
+                ).joinToString(" · ").ifEmpty { "aucun contenu trouvé" } +
+                    (if (added.channelCount > 0) ". Le guide des programmes se charge en arrière-plan." else "")
                 busy = false
-                delay(1200)
+                delay(2500)
                 onDone()
             } catch (e: SourceException) {
                 error = e.message

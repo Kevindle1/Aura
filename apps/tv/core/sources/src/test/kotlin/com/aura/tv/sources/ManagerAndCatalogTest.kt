@@ -87,7 +87,15 @@ class ManagerAndCatalogTest {
         val s = playlistServer()
         val m = manager()
         m.load()
-        m.add(SourceDraft(SourceType.M3U, "Salon", s.url("/get.php?password=topsecret").toString()))
+        val added = m.add(SourceDraft(SourceType.M3U, "Salon", s.url("/get.php?password=topsecret").toString()))
+        assertEquals("le guide n'est pas attendu pour enregistrer la source", 0, added.guideCount)
+        assertEquals(3, added.channelCount)
+        // Le guide arrive ensuite, en arrière-plan.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            kotlinx.coroutines.withTimeout(10_000) {
+                m.sources.first { l -> l.singleOrNull()?.let { it.guideCount > 0 && it.status == SourceState.Status.READY } == true }
+            }
+        }
         val catalog = SourcesCatalog(m, InMemoryProgressRepository(), InMemoryFavoritesRepository(), ChannelPlan.free())
 
         val channels = catalog.channels()

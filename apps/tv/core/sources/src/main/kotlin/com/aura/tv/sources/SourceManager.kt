@@ -120,7 +120,9 @@ class SourceManager(
         val id = newId()
         onProgress("Connexion au serveur…")
         val connected = connector.connect(id, draft, clock())
-        val snapshot = connector.fetch(connected.config, connected.secrets, clock())
+        // Le guide (parfois des centaines de Mo) est chargé après l'enregistrement, en arrière-plan.
+        val snapshot = withContext(DeferGuide) { connector.fetch(connected.config, connected.secrets, clock()) }
+        onProgress("Enregistrement…")
         val added = SourceState(connected.config, SourceState.Status.READY, snapshot)
         mutex.withLock {
             withContext(Dispatchers.IO) {
@@ -131,7 +133,41 @@ class SourceManager(
                 saveConfigs()
             }
         }
+        scope.launch { loadGuide(id) }
         added
+    }
+
+    /**
+     * Charge le guide d'une source déjà enregistrée, en arrière-plan (état SYNCING, avancement en Mo).
+     * Le catalogue reste utilisable pendant ce temps ; un guide indisponible n'est pas une erreur.
+     */
+    suspend fun loadGuide(id: String) {
+        val current = state.value.firstOrNull { it.config.id == id } ?: return
+        if (current.status == SourceState.Status.SYNCING) return
+        val connector = connectors[current.config.type] ?: return
+        val secret = secrets[id] ?: return
+        val snapshot = current.snapshot ?: return
+        replace(id) { it.copy(status = SourceState.Status.SYNCING, progress = "Guide des programmes…") }
+        try {
+            val programs = withContext(SyncProgress { text -> replace(id) { it.copy(progress = text) } }) {
+                connector.guide(current.config, secret, snapshot, clock())
+            }
+            if (programs.isNullOrEmpty()) {
+                replace(id) { it.copy(status = SourceState.Status.READY, progress = null) }
+                return
+            }
+            val latest = state.value.firstOrNull { it.config.id == id }?.snapshot ?: return
+            val updated = latest.copy(programs = programs)
+            withContext(Dispatchers.IO) { writeCache(id, updated) }
+            replace(id) { it.copy(status = SourceState.Status.READY, snapshot = updated, progress = null) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            replace(id) { it.copy(status = SourceState.Status.READY, progress = null) }
+            throw e
+        } catch (e: Exception) {
+            replace(id) { it.copy(status = SourceState.Status.READY, progress = null) }
+        } catch (e: OutOfMemoryError) {
+            replace(id) { it.copy(status = SourceState.Status.READY, progress = null) }
+        }
     }
 
     suspend fun sync(id: String) {

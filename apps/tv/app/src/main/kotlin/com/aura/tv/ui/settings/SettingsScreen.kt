@@ -140,6 +140,9 @@ fun SettingsScreen(navigator: AuraNavigator) {
             UpdateSection(buttonModifier = { key -> with(entry) { Modifier.remembered("update:$key") } })
         }
         item {
+            CrashNotice(buttonModifier = { key -> with(entry) { Modifier.remembered("crash:$key") } })
+        }
+        item {
             Text(
                 "Numérotation des chaînes : ${container.channelPlan.source}. Les chaînes absentes du plan sont numérotées à partir de 1000.",
                 style = AuraTheme.type.label, color = AuraColors.OnSurfaceMuted, modifier = Modifier.padding(top = 10.dp),
@@ -238,5 +241,32 @@ private fun statusLine(s: SourceState): Pair<String, androidx.compose.ui.graphic
         SourceState.Status.SYNCING -> "Synchronisation  ·  ${s.progress ?: "connexion…"}" to AuraColors.OnSurfaceMuted
         SourceState.Status.READY -> "Prête  ·  $counts" to AuraColors.AccentBright
         SourceState.Status.ERROR -> "${s.error ?: "Erreur"}${if (s.snapshot != null) "  ·  dernier catalogue conservé" else ""}" to AuraColors.Error
+    }
+}
+
+/** Dernier arrêt inattendu (diagnostic sur le téléviseur), avec un bouton pour l'effacer. */
+@Composable
+private fun CrashNotice(buttonModifier: (String) -> Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var report by remember { mutableStateOf(com.aura.tv.data.CrashReport.read(context)) }
+    val text = report ?: return
+    Column(
+        Modifier.fillMaxWidth().padding(top = 24.dp).clip(RoundedCornerShape(AuraTvMetrics.CornerRadius))
+            .background(AuraColors.Surface).padding(20.dp).testTag("crashNotice"),
+    ) {
+        Text("Dernier arrêt inattendu", style = AuraTheme.type.title)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Prenez cet encadré en photo pour le diagnostic. Il ne contient ni adresse ni identifiant.",
+            style = AuraTheme.type.label, color = AuraColors.OnSurfaceMuted,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(text.lines().take(6).joinToString("\n"), style = AuraTheme.type.label, color = AuraColors.OnSurface)
+        Spacer(Modifier.height(12.dp))
+        AuraButton(
+            "Effacer",
+            onClick = { com.aura.tv.data.CrashReport.clear(context); report = null },
+            modifier = buttonModifier("clear").testTag("crashClear"),
+        )
     }
 }

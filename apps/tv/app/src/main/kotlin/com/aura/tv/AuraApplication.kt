@@ -40,6 +40,7 @@ class AuraApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        com.aura.tv.data.CrashReport.install(this)
         container = CatalogFactory.create(this)
     }
 

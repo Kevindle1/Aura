@@ -27,8 +27,11 @@ object Xmltv {
         fromMillis: Long,
         toMillis: Long,
         maxDescription: Int = 600,
+        /** Plafond de programmes conservés (mémoire d'un téléviseur) ; les suivants sont ignorés. */
+        maxPrograms: Int = Int.MAX_VALUE,
         wanted: ((id: String, names: List<String>) -> Boolean)? = null,
     ): Guide {
+        var kept = 0
         val names = HashMap<String, MutableList<String>>()
         val programs = HashMap<String, MutableList<SProgram>>()
         val keep = HashMap<String, Boolean>()
@@ -50,7 +53,7 @@ object Xmltv {
                         val ch = attrs["channel"]
                         val start = attrs["start"]?.let(::parseTime)
                         val stop = attrs["stop"]?.let(::parseTime)
-                        if (ch != null && start != null && stop != null && stop > fromMillis && start < toMillis &&
+                        if (kept < maxPrograms && ch != null && start != null && stop != null && stop > fromMillis && start < toMillis &&
                             (wanted == null || keep.getOrPut(ch) { wanted(ch, names[ch].orEmpty()) })
                         ) {
                             prog = HashMap(); progChannel = ch; progStart = start; progStop = stop
@@ -78,6 +81,7 @@ object Xmltv {
                         if (p != null) {
                             val desc = listOfNotNull(p["sub-title"]?.takeIf { it.isNotEmpty() }, p["desc"]?.takeIf { it.isNotEmpty() })
                                 .joinToString(" — ").take(maxDescription)
+                            kept++
                             programs.getOrPut(progChannel!!) { ArrayList() }
                                 .add(SProgram(p["title"].orEmpty().ifEmpty { "Programme" }, progStart, progStop, desc, p["icon"]))
                         }
