@@ -14,13 +14,16 @@ jobs:
         working-directory: apps/tv
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
-      - name: Plateforme Android 37.2
-        run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
+      - name: Plateforme Android 37.2 (SDK préinstallé sur le runner)
+        run: |
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0"
       - name: Jetons de design à jour
         working-directory: .
         run: |
