@@ -69,6 +69,8 @@ Clé de signature : secrets du dépôt `AURA_KEYSTORE_BASE64`, `AURA_KEYSTORE_PA
 Android refuse une mise à jour signée par une autre clé : la perdre oblige à désinstaller l'app.
 La première fois, Android demande d'autoriser AURA à installer des applications.
 
+Autre façon : `git tag -a tv-v0.3.0 -m "Nouveautés…" && git push origin tv-v0.3.0` (la release est créée par le workflow).
+
 Publication manuelle (sans CI) : `tools/make_update_manifest.sh <apk> <url-https-de-l-apk> "notes" > update.json`.
 
 ## Contrôle parental et données de l'appareil

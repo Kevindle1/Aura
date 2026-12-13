@@ -5,16 +5,19 @@ name: AURA TV — publication
 # Ce workflow compile l'APK prod, le signe avec la clé stockée dans les secrets, calcule son
 # empreinte SHA-256 et attache aura-tv.apk + update.json à la release. La TV le voit dans
 # Réglages › Mise à jour (…/releases/latest/download/update.json).
+# Autre façon : pousser un tag « tv-vX.Y.Z » (git tag tv-v0.3.0 && git push origin tv-v0.3.0) ;
+# la release est alors créée par ce workflow.
 on:
   release:
     types: [published]
+  push:
+    tags: ["tv-v*"]
 
 permissions:
   contents: write
 
 jobs:
   publish:
-    if: startsWith(github.event.release.tag_name, 'tv-v')
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -22,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || github.ref_name }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -33,7 +36,7 @@ jobs:
       - name: Version depuis le tag
         id: version
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name || github.ref_name }}
         run: |
           name="${TAG#tv-v}"
           if ! [[ "$name" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
@@ -69,11 +72,19 @@ jobs:
       - name: Manifeste et publication
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name || github.ref_name }}
           NOTES: ${{ github.event.release.body }}
         run: |
           url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/aura-tv.apk"
+          if [ -z "$NOTES" ]; then
+            git fetch --depth=1 --force origin "refs/tags/$TAG:refs/tags/$TAG"
+            NOTES="$(git tag -l --format='%(contents)' "$TAG")"
+          fi
           notes="$(printf '%s' "$NOTES" | tr '\r\n' '  ' | cut -c1-300)"
           tools/make_update_manifest.sh "$RUNNER_TEMP/aura-tv.apk" "$url" "$notes" > "$RUNNER_TEMP/update.json"
           cat "$RUNNER_TEMP/update.json"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "AURA TV ${TAG#tv-v}" \
+              --notes "$NOTES" --verify-tag
+          fi
           gh release upload "$TAG" "$RUNNER_TEMP/aura-tv.apk" "$RUNNER_TEMP/update.json" --clobber --repo "$GITHUB_REPOSITORY"
