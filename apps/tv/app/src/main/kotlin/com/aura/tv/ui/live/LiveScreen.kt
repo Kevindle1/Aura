@@ -80,7 +80,7 @@ fun LiveScreen(navigator: AuraNavigator) {
     val catalog = LocalAppContainer.current.catalog
     val version = com.aura.tv.ui.common.rememberCatalogVersion()
     val channels by produceState<List<Channel>?>(null, version) { value = catalog.channels() }
-    val loaded = channels ?: run { com.aura.tv.ui.common.ChannelListSkeleton(); return }
+    val loaded = channels ?: run { if (!com.aura.tv.ui.common.ImportingState()) com.aura.tv.ui.common.ChannelListSkeleton(); return }
     if (loaded.isEmpty()) {
         if (!com.aura.tv.ui.common.ImportingState()) EmptyState("Télévision en direct", "Vos chaînes et le guide des programmes apparaîtront ici une fois une source ajoutée dans Réglages.")
         return

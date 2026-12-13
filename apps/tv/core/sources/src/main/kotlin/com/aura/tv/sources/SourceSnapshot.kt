@@ -20,6 +20,8 @@ data class SourceSnapshot(
     val programs: Map<String, List<SProgram>> = emptyMap(),
     /** Guide annoncé par une playlist M3U (url-tvg), pour le charger après coup. Cache chiffré. */
     val epgHint: String? = null,
+    /** Avertissements d'import affichables (ex. catégories illisibles). Jamais de secret ni d'adresse. */
+    val notes: List<String> = emptyList(),
 )
 
 @Serializable

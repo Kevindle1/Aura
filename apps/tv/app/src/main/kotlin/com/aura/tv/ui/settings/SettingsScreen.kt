@@ -410,6 +410,18 @@ private fun SourceRow(
         Spacer(Modifier.height(14.dp))
         val (status, color) = statusLine(state)
         Text(status, style = AuraTheme.type.body, color = color, maxLines = 2, modifier = Modifier.testTag("status_${c.id}"))
+        state.snapshot?.notes.orEmpty().forEach { note ->
+            Text(note, style = AuraTheme.type.label, color = AuraColors.OnSurfaceMuted, modifier = Modifier.padding(top = 6.dp).testTag("note_${c.id}"))
+        }
+        // État du catalogue construit à partir des sources (gros abonnements : préparation, ou erreur).
+        val catalog = LocalAppContainer.current.catalog as? com.aura.tv.sources.SourcesCatalog
+        when (val index = catalog?.indexState?.collectAsState()?.value) {
+            is com.aura.tv.sources.SourcesCatalog.IndexState.Building ->
+                Text("Préparation du catalogue sur ce téléviseur…", style = AuraTheme.type.label, color = AuraColors.OnSurfaceMuted, modifier = Modifier.padding(top = 6.dp))
+            is com.aura.tv.sources.SourcesCatalog.IndexState.Failed ->
+                Text(index.message, style = AuraTheme.type.label, color = AuraColors.Error, modifier = Modifier.padding(top = 6.dp).testTag("indexError"))
+            else -> Unit
+        }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.focusRestorer(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AuraButton(

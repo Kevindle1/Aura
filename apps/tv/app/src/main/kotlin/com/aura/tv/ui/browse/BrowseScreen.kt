@@ -61,7 +61,7 @@ fun BrowseScreen(kind: BrowseKind, navigator: AuraNavigator) {
             BrowseKind.SERIES -> catalog.series()
         }
     }
-    val loaded = items ?: run { com.aura.tv.ui.common.PosterGridSkeleton(); return }
+    val loaded = items ?: run { if (!com.aura.tv.ui.common.ImportingState()) com.aura.tv.ui.common.PosterGridSkeleton(); return }
     if (loaded.isEmpty()) {
         if (!com.aura.tv.ui.common.ImportingState()) EmptyState(kind.title, kind.emptyMessage)
         return

@@ -1,5 +1,9 @@
 package com.aura.tv.sources
 
+import kotlinx.coroutines.flow.asStateFlow
+
+import kotlinx.coroutines.flow.StateFlow
+
 import com.aura.tv.model.CatalogRepository
 import com.aura.tv.model.Channel
 import com.aura.tv.model.ChannelPlan
@@ -309,13 +313,50 @@ class SourcesCatalog(
 
     private val unlocked: Boolean get() = parental?.unlocked?.value ?: true
 
+    /** État de la préparation du catalogue, affiché tant qu'il n'est pas prêt (gros abonnements). */
+    sealed interface IndexState {
+        data object Idle : IndexState
+        data object Building : IndexState
+        data class Ready(val millis: Long) : IndexState
+        data class Failed(val message: String) : IndexState
+    }
+
+    private val _indexState = MutableStateFlow<IndexState>(IndexState.Idle)
+    val indexState: StateFlow<IndexState> = _indexState.asStateFlow()
+
+    private val buildLock = Any()
+
     private fun cachedFor(states: List<SourceState>): Cached {
         val snaps = states.mapNotNull { it.snapshot }
-        cached?.let { c -> if (c.snapshots.size == snaps.size && c.snapshots.indices.all { c.snapshots[it] === snaps[it] }) return c }
-        val c = Cached(snaps, CatalogIndex.build(snaps, plan))
-        loadedSeries.clear(); extraStreams.clear(); episodes.clear(); pendingSeries.clear()
-        cached = c
-        return c
+        fun reusable(c: Cached?) = c != null && c.snapshots.size == snaps.size && c.snapshots.indices.all { c.snapshots[it] === snaps[it] }
+        cached?.let { if (reusable(it)) return it }
+        // Un seul calcul à la fois : l'accueil, Films, Direct et Réglages demandent l'index en même
+        // temps ; sans verrou, chacun le construisait (mémoire multipliée sur 100 000 titres).
+        synchronized(buildLock) {
+            cached?.let { if (reusable(it)) return it }
+            // L'ancien index est libéré avant de construire le nouveau (pic de mémoire divisé par deux).
+            cached = null
+            loadedSeries.clear(); extraStreams.clear(); episodes.clear(); pendingSeries.clear()
+            if (snaps.isNotEmpty()) _indexState.value = IndexState.Building
+            val start = System.currentTimeMillis()
+            var failed = false
+            val index = try {
+                CatalogIndex.build(snaps, plan)
+            } catch (e: OutOfMemoryError) {
+                failed = true
+                _indexState.value = IndexState.Failed("Catalogue trop volumineux pour la mémoire de ce téléviseur. Masquez des pays ou des catégories dans Réglages › Catalogue, ou utilisez une liste plus réduite.")
+                CatalogIndex.build(emptyList(), plan)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                failed = true
+                _indexState.value = IndexState.Failed("Le catalogue n'a pas pu être préparé (${e.javaClass.simpleName}). Essayez « Synchroniser » dans Réglages › Sources.")
+                CatalogIndex.build(emptyList(), plan)
+            }
+            if (!failed) _indexState.value = if (snaps.isEmpty()) IndexState.Idle else IndexState.Ready(System.currentTimeMillis() - start)
+            val c = Cached(snaps, index)
+            cached = c
+            return c
+        }
     }
 
     private fun visible(states: List<SourceState>): CatalogIndex {

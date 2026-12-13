@@ -85,11 +85,21 @@ fun CategoriesScreen(onBack: () -> Unit = {}) {
                 )
             }
         }
-        if (loaded == null) return@LazyColumn
+        if (loaded == null) {
+            item {
+                Text("Lecture des catégories…", style = AuraTheme.type.body, color = AuraColors.OnSurfaceMuted, modifier = Modifier.testTag("categoriesLoading"))
+                Text(
+                    "Sur un très gros abonnement, le catalogue est d'abord préparé sur ce téléviseur : cela peut prendre une minute.",
+                    style = AuraTheme.type.label, color = AuraColors.OnSurfaceMuted, modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            return@LazyColumn
+        }
         if (loaded.isEmpty() || prefs == null) {
             item {
                 Text(
-                    "Aucune catégorie pour l'instant : elles apparaissent après l'ajout d'une playlist M3U ou d'un serveur Xtream Codes.",
+                    if ((container.sources?.sources?.value).isNullOrEmpty()) "Aucune catégorie pour l'instant : elles apparaissent après l'ajout d'une playlist M3U ou d'un serveur Xtream Codes."
+                    else "Vos sources ne fournissent aucune catégorie. Les titres restent visibles dans Films, Séries et Direct.",
                     style = AuraTheme.type.body, color = AuraColors.OnSurfaceMuted, modifier = Modifier.testTag("noCategories"),
                 )
                 AuraButton("Retour", onClick = onBack, modifier = Modifier.padding(top = 16.dp).focusRequester(first))

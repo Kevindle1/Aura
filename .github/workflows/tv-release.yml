@@ -86,11 +86,18 @@ jobs:
           NOTES: ${{ github.event.release.body }}
         run: |
           url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/aura-tv.apk"
+          # Publication par une release : ses notes. Par un tag : les notes de la release si elle existe
+          # déjà (les deux déclenchements tournent ensemble), sinon le message du tag.
+          if [ -z "$NOTES" ]; then
+            NOTES="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body 2>/dev/null || true)"
+          fi
           if [ -z "$NOTES" ]; then
             git fetch --depth=1 --force origin "refs/tags/$TAG:refs/tags/$TAG"
             NOTES="$(git tag -l --format='%(contents)' "$TAG")"
           fi
-          notes="$(printf '%s' "$NOTES" | tr '\r\n' '  ' | cut -c1-300)"
+          # Sans les lignes techniques d'un message de commit (attributions, lien de session).
+          NOTES="$(printf '%s\n' "$NOTES" | grep -v -E '^(Co-Authored-By|Claude-Session|Signed-off-by):' || true)"
+          notes="$(printf '%s' "$NOTES" | tr '\r\n' '  ' | tr -s ' ' | cut -c1-300)"
           tools/make_update_manifest.sh "$RUNNER_TEMP/aura-tv.apk" "$url" "$notes" > "$RUNNER_TEMP/update.json"
           cat "$RUNNER_TEMP/update.json"
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then

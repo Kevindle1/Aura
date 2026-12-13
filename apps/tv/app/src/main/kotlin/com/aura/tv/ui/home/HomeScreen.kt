@@ -96,10 +96,19 @@ fun HomeScreen(navigator: AuraNavigator) {
     val vm: HomeViewModel = viewModel(factory = HomeViewModel.factory(container.catalog))
     val state by vm.state.collectAsStateWithLifecycle()
     when (val s = state) {
-        HomeUiState.Loading -> Unit
+        HomeUiState.Loading -> com.aura.tv.ui.common.ImportingState()
         HomeUiState.Empty ->
             if (container.sources != null) {
-                WelcomeScreen(onAddSource = navigator.openAddSource)
+                val sources by container.sources.sources.collectAsStateWithLifecycle()
+                when {
+                    // Accueil d'un premier lancement seulement : jamais quand une source existe.
+                    sources.isEmpty() -> WelcomeScreen(onAddSource = navigator.openAddSource)
+                    com.aura.tv.ui.common.ImportingState() -> Unit
+                    else -> EmptyState(
+                        title = "Aucun contenu à afficher",
+                        message = "Votre source est enregistrée mais aucun film, série ou chaîne n'est visible. Vérifiez les catégories masquées dans Réglages › Catalogue, ou lancez « Synchroniser » dans Réglages › Sources.",
+                    )
+                }
             } else {
                 EmptyState(
                     title = "Bienvenue dans AURA",

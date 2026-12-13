@@ -52,16 +52,29 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
             val counter = label?.let { ProgressCounter(report, it) }
             return http.getJsonArray(api(base, u, p, action)) { o -> map(o)?.also { counter?.tick() } }.also { counter?.done() }
         }
-        suspend fun categories(action: String): Map<String, String> =
-            list(action) { it.str("category_id").orEmpty() to it.str("category_name").orEmpty() }.toMap()
+        val notes = ArrayList<String>()
+        // Catégories facultatives : un serveur qui les refuse ou les renvoie mal formées ne bloque pas
+        // l'import ; les titres sont alors rangés dans « Autres ».
+        suspend fun categories(action: String, label: String): Map<String, String> {
+            val map = try {
+                list(action) { o -> categoryId(o)?.let { it to o.str("category_name").orEmpty().trim() } }
+                    .filter { it.second.isNotEmpty() }.toMap()
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                emptyMap()
+            }
+            if (map.isEmpty()) notes += "Catégories $label non fournies par le serveur : titres rangés dans « $OTHER »."
+            return map
+        }
+        fun group(cats: Map<String, String>, o: JsonObject): String = categoryId(o)?.let { cats[it] } ?: OTHER
 
-        val liveCats = categories("get_live_categories")
+        val liveCats = categories("get_live_categories", "des chaînes")
         val channels = list("get_live_streams") { s ->
             val id = s.str("stream_id") ?: return@list null
             SChannel(
                 key = id,
                 name = s.str("name").orEmpty().trim(),
-                group = liveCats[s.str("category_id")].orEmpty(),
+                group = group(liveCats, s),
                 logo = s.str("stream_icon")?.takeIf { it.isNotBlank() },
                 epgId = s.str("epg_channel_id")?.takeIf { it.isNotBlank() },
                 locator = "live:$id",
@@ -69,7 +82,7 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
             )
         }
 
-        val vodCats = categories("get_vod_categories")
+        val vodCats = categories("get_vod_categories", "des films")
         val movies = list("get_vod_streams") { s ->
             val id = s.str("stream_id") ?: return@list null
             val (title, year) = M3u.titleAndYear(s.str("name").orEmpty())
@@ -77,17 +90,17 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
                 key = id,
                 title = title,
                 year = s.str("year")?.toIntOrNull() ?: year,
-                genres = listOfNotNull(M3uConnector.cleanGroup(vodCats[s.str("category_id")].orEmpty())),
+                genres = listOfNotNull(categoryId(s)?.let { vodCats[it] }?.let { M3uConnector.cleanGroup(it) }),
                 synopsis = s.str("plot").orEmpty(),
                 poster = s.str("stream_icon")?.takeIf { it.isNotBlank() },
                 addedAtMillis = s.str("added")?.toLongOrNull()?.times(1000),
                 locator = "movie:$id:${s.str("container_extension") ?: "mp4"}",
-                adult = s.str("is_adult") == "1" || Parental.isAdultLabel(vodCats[s.str("category_id")].orEmpty()),
-                group = vodCats[s.str("category_id")].orEmpty(),
+                adult = s.str("is_adult") == "1" || Parental.isAdultLabel(group(vodCats, s)),
+                group = group(vodCats, s),
             )
         }
 
-        val seriesCats = categories("get_series_categories")
+        val seriesCats = categories("get_series_categories", "des séries")
         val series = list("get_series") { s ->
             val id = s.str("series_id") ?: return@list null
             val (title, year) = M3u.titleAndYear(s.str("name").orEmpty())
@@ -96,21 +109,21 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
                 title = title,
                 year = s.str("releaseDate")?.take(4)?.toIntOrNull() ?: s.str("year")?.toIntOrNull() ?: year,
                 genres = s.str("genre")?.split(',', '/')?.map { it.trim() }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }
-                    ?: listOfNotNull(M3uConnector.cleanGroup(seriesCats[s.str("category_id")].orEmpty())),
+                    ?: listOfNotNull(categoryId(s)?.let { seriesCats[it] }?.let { M3uConnector.cleanGroup(it) }),
                 synopsis = s.str("plot").orEmpty(),
                 creators = s.str("director")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
                 cast = s.str("cast")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.take(6).orEmpty(),
                 poster = s.str("cover")?.takeIf { it.isNotBlank() },
                 backdrop = (s["backdrop_path"] as? JsonArray)?.firstOrNull()?.let { (it as? JsonPrimitive)?.contentOrNull }?.takeIf { it.isNotBlank() },
                 addedAtMillis = s.str("last_modified")?.toLongOrNull()?.times(1000),
-                adult = s.str("is_adult") == "1" || Parental.isAdultLabel(seriesCats[s.str("category_id")].orEmpty()),
-                group = seriesCats[s.str("category_id")].orEmpty(),
+                adult = s.str("is_adult") == "1" || Parental.isAdultLabel(group(seriesCats, s)),
+                group = group(seriesCats, s),
             )
         }
 
         val programs = if (guideDeferred()) emptyMap() else guideFor(config, secrets, channels, nowMillis)
 
-        return SourceSnapshot(config.id, nowMillis, channels, movies, series, programs)
+        return SourceSnapshot(config.id, nowMillis, channels, movies, series, programs, notes = notes)
     }
 
     /** Guide xmltv.php, limité aux chaînes de l'abonnement. Facultatif : une erreur donne un guide vide. */
@@ -198,6 +211,19 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
             return t.trim()
         }
     }
+}
+
+/** Catégorie « Autres » : titres sans catégorie lisible. */
+internal const val OTHER = "Autres"
+
+/**
+ * Identifiant de catégorie, quelle que soit sa forme selon les serveurs : texte (« 12 »), nombre
+ * (12 ou 12.0), vide, nul, ou seulement un tableau `category_ids`.
+ */
+internal fun categoryId(o: JsonObject): String? {
+    fun clean(v: String?) = v?.trim()?.removeSuffix(".0")?.takeIf { it.isNotEmpty() && it != "null" }
+    clean(o.str("category_id"))?.let { return it }
+    return (o["category_ids"] as? JsonArray)?.firstNotNullOfOrNull { (it as? JsonPrimitive)?.contentOrNull?.let(::clean) }
 }
 
 internal fun JsonObject.str(key: String): String? = when (val v: JsonElement? = this[key]) {

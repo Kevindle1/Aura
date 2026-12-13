@@ -101,10 +101,34 @@ fun ChannelListSkeleton(modifier: Modifier = Modifier) {
  */
 @Composable
 fun ImportingState(modifier: Modifier = Modifier): Boolean {
-    val manager = LocalAppContainer.current.sources ?: return false
+    val container = LocalAppContainer.current
+    val manager = container.sources ?: return false
     val sources by manager.sources.collectAsState()
     val importing = sources.filter { it.status == SourceState.Status.SYNCING && it.snapshot == null }
-    if (importing.isEmpty()) return false
+    val indexFlow = (container.catalog as? com.aura.tv.sources.SourcesCatalog)?.indexState
+    val index = indexFlow?.collectAsState()?.value
+    if (importing.isEmpty()) {
+        return when (index) {
+            is com.aura.tv.sources.SourcesCatalog.IndexState.Building -> {
+                CatalogMessage(
+                    title = "Préparation du catalogue",
+                    lines = sources.filter { it.snapshot != null }.map { s ->
+                        "${s.config.name}  ·  ${s.channelCount} chaînes · ${s.movieCount} films · ${s.seriesCount} séries"
+                    },
+                    hint = "AURA organise vos titres sur ce téléviseur. Sur un très gros abonnement, cela peut prendre une minute.",
+                    progress = true,
+                    tag = "preparing",
+                    modifier = modifier,
+                )
+                true
+            }
+            is com.aura.tv.sources.SourcesCatalog.IndexState.Failed -> {
+                CatalogMessage("Catalogue indisponible", listOf(index.message), hint = null, progress = false, tag = "catalogError", modifier = modifier)
+                true
+            }
+            else -> false
+        }
+    }
     Column(
         modifier.fillMaxSize().padding(48.dp).testTag("importing"),
         verticalArrangement = Arrangement.Center,
@@ -127,4 +151,31 @@ fun ImportingState(modifier: Modifier = Modifier): Boolean {
         )
     }
     return true
+}
+
+@Composable
+private fun CatalogMessage(title: String, lines: List<String>, hint: String?, progress: Boolean, tag: String, modifier: Modifier) {
+    Column(
+        modifier.fillMaxSize().padding(48.dp).testTag(tag),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(title, style = AuraTheme.type.headline)
+        lines.forEach { line ->
+            Text(
+                line, style = AuraTheme.type.body, color = AuraColors.OnSurfaceMuted, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 12.dp).widthIn(max = 720.dp),
+            )
+        }
+        if (progress) {
+            Spacer(Modifier.height(22.dp))
+            SkeletonBlock(Modifier.width(360.dp).height(4.dp), radius = 2.dp)
+        }
+        if (hint != null) {
+            Text(
+                hint, style = AuraTheme.type.label, color = AuraColors.OnSurfaceMuted, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 22.dp).widthIn(max = 560.dp),
+            )
+        }
+    }
 }
