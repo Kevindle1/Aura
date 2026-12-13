@@ -1,0 +1,79 @@
+name: AURA TV — publication
+
+# Publier une version : GitHub › Releases › « Draft a new release », tag « tv-v0.3.0 » (nouveau),
+# branche contenant ce fichier, notes = nouveautés affichées sur la TV, puis « Publish release ».
+# Ce workflow compile l'APK prod, le signe avec la clé stockée dans les secrets, calcule son
+# empreinte SHA-256 et attache aura-tv.apk + update.json à la release. La TV le voit dans
+# Réglages › Mise à jour (…/releases/latest/download/update.json).
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: startsWith(github.event.release.tag_name, 'tv-v')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/tv
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+      - name: Plateforme Android 37.2
+        run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
+      - name: Version depuis le tag
+        id: version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          name="${TAG#tv-v}"
+          if ! [[ "$name" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "Tag attendu : tv-vX.Y.Z (reçu : $TAG)" >&2; exit 1
+          fi
+          code=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      - name: Clé de signature
+        env:
+          KEYSTORE_B64: ${{ secrets.AURA_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "Secret AURA_KEYSTORE_BASE64 manquant." >&2; exit 1; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/aura-release.p12"
+      - name: Tests
+        run: ./gradlew :core:model:test :core:sources:test :app:testProdDebugUnitTest --no-configuration-cache
+      - name: APK signé
+        env:
+          AURA_KEYSTORE_FILE: ${{ runner.temp }}/aura-release.p12
+          AURA_KEYSTORE_PASSWORD: ${{ secrets.AURA_KEYSTORE_PASSWORD }}
+          AURA_KEY_ALIAS: ${{ secrets.AURA_KEY_ALIAS }}
+          AURA_KEY_PASSWORD: ${{ secrets.AURA_KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:assembleProdRelease --no-configuration-cache \
+            -Paura.versionCode=${{ steps.version.outputs.code }} -Paura.versionName=${{ steps.version.outputs.name }}
+          cp app/build/outputs/apk/prod/release/app-prod-release.apk "$RUNNER_TEMP/aura-tv.apk"
+          rm -f "$RUNNER_TEMP/aura-release.p12"
+      - name: Signature vérifiée (pas de clé de débogage)
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          "$apksigner" verify --print-certs "$RUNNER_TEMP/aura-tv.apk" | tee "$RUNNER_TEMP/certs.txt"
+          if grep -q "Android Debug" "$RUNNER_TEMP/certs.txt"; then echo "APK signé avec la clé de débogage : publication annulée." >&2; exit 1; fi
+      - name: Manifeste et publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          NOTES: ${{ github.event.release.body }}
+        run: |
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/aura-tv.apk"
+          notes="$(printf '%s' "$NOTES" | tr '\r\n' '  ' | cut -c1-300)"
+          tools/make_update_manifest.sh "$RUNNER_TEMP/aura-tv.apk" "$url" "$notes" > "$RUNNER_TEMP/update.json"
+          cat "$RUNNER_TEMP/update.json"
+          gh release upload "$TAG" "$RUNNER_TEMP/aura-tv.apk" "$RUNNER_TEMP/update.json" --clobber --repo "$GITHUB_REPOSITORY"

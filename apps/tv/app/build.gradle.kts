@@ -16,8 +16,9 @@ android {
         applicationId = "com.aura.tv"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        // Surchargés par la CI de publication (-Paura.versionCode / -Paura.versionName, déduits du tag).
+        versionCode = providers.gradleProperty("aura.versionCode").orNull?.toInt() ?: 200
+        versionName = providers.gradleProperty("aura.versionName").orNull ?: "0.2.0"
     }
 
     // « demo » : catalogue de démonstration clairement identifié (développement uniquement).

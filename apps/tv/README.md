@@ -51,16 +51,25 @@ Sans clé, l'APK est signé avec la clé de débogage (installable pour tester, 
 
 ## Publier une mise à jour (Réglages › Mise à jour)
 
-1. Adresse configurée dans `gradle.properties` : dépôt public `kevindle1/aura` (onglet *Releases*).
-   `https://github.com/kevindle1/aura/releases/latest/download` (déjà configurée).
-2. Compiler avec cette adresse : `./gradlew :app:assembleProdRelease -Paura.updateBase=<adresse>`
-   (ou `aura.updateBase=<adresse>` dans `~/.gradle/gradle.properties`).
-3. Augmenter `versionCode` / `versionName`, recompiler, puis générer le manifeste :
-   `tools/make_update_manifest.sh app/build/outputs/apk/prod/release/app-prod-release.apk https://github.com/kevindle1/aura/releases/download/v<version>/aura-tv.apk "Nouveautés…" > update.json`
-4. Déposer `aura-tv.apk` et `update.json` (`update-demo.json` pour la variante démo) à l'adresse choisie.
+Les mises à jour sont publiées dans les **Releases** du dépôt public `kevindle1/aura`
+(adresse dans `gradle.properties` : `aura.updateBase`). La publication est automatique
+(`.github/workflows/tv-release.yml`) :
 
-Le téléviseur vérifie l'empreinte SHA-256 avant d'installer. La nouvelle version doit être signée avec **la même clé**
-que celle installée. La première fois, Android demande d'autoriser AURA à installer des applications.
+1. GitHub › **Releases** › **Draft a new release**.
+2. **Choose a tag** : taper un nouveau tag `tv-vX.Y.Z` (ex. `tv-v0.3.0`, toujours plus grand que le précédent),
+   cible = la branche à publier.
+3. Description = nouveautés (affichées sur la TV), puis **Publish release**.
+4. Le workflow teste, compile, signe, vérifie la signature et attache `aura-tv.apk` + `update.json`
+   (environ 10 min). La TV propose la mise à jour dans Réglages › Mise à jour.
+
+Numéro de version : `tv-vX.Y.Z` → versionCode `X×10000 + Y×100 + Z` (0.2.0 = 200).
+
+Clé de signature : secrets du dépôt `AURA_KEYSTORE_BASE64`, `AURA_KEYSTORE_PASSWORD`, `AURA_KEY_ALIAS`,
+`AURA_KEY_PASSWORD`. La clé n'est **jamais** dans le dépôt ; une copie est gardée par le propriétaire.
+Android refuse une mise à jour signée par une autre clé : la perdre oblige à désinstaller l'app.
+La première fois, Android demande d'autoriser AURA à installer des applications.
+
+Publication manuelle (sans CI) : `tools/make_update_manifest.sh <apk> <url-https-de-l-apk> "notes" > update.json`.
 
 ## Contrôle parental et données de l'appareil
 
