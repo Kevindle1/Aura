@@ -80,6 +80,12 @@ Publication manuelle (sans CI) : `tools/make_update_manifest.sh <apk> <url-https
   puis « Afficher les contenus adultes » jusqu'au prochain redémarrage. Code oublié : effacer les données d'AURA.
 - Progression de lecture et « Ma liste » sont enregistrées sur le téléviseur et conservées après redémarrage.
 
+## Installer sur le téléviseur (utilisateurs)
+
+Méthode simple, sans ordinateur : application **Downloader** et l'adresse
+`github.com/kevindle1/aura/releases/latest/download/aura-tv.apk` — voir le [README principal](../../README.md#installer-aura-tv-sur-un-téléviseur-android-tv--google-tv).
+Validée sur la Philips le 13/12/2026.
+
 ## Installer sur le téléviseur Philips
 
 1. Sur le téléviseur : **Paramètres › Système › À propos › Version** (ou *Build Android TV*) : appuyer 7 fois → options pour les développeurs.
