@@ -51,12 +51,12 @@ Sans clé, l'APK est signé avec la clé de débogage (installable pour tester, 
 
 ## Publier une mise à jour (Réglages › Mise à jour)
 
-1. Adresse configurée dans `gradle.properties` : dépôt public `kevindle1/aura-releases` (onglet *Releases*).
+1. Adresse configurée dans `gradle.properties` : dépôt public `kevindle1/aura` (onglet *Releases*).
    `https://github.com/<compte>/aura-releases/releases/latest/download`.
 2. Compiler avec cette adresse : `./gradlew :app:assembleProdRelease -Paura.updateBase=<adresse>`
    (ou `aura.updateBase=<adresse>` dans `~/.gradle/gradle.properties`).
 3. Augmenter `versionCode` / `versionName`, recompiler, puis générer le manifeste :
-   `tools/make_update_manifest.sh app/build/outputs/apk/prod/release/app-prod-release.apk https://github.com/kevindle1/aura-releases/releases/download/v<version>/aura-tv.apk "Nouveautés…" > update.json`
+   `tools/make_update_manifest.sh app/build/outputs/apk/prod/release/app-prod-release.apk https://github.com/kevindle1/aura/releases/download/v<version>/aura-tv.apk "Nouveautés…" > update.json`
 4. Déposer `aura-tv.apk` et `update.json` (`update-demo.json` pour la variante démo) à l'adresse choisie.
 
 Le téléviseur vérifie l'empreinte SHA-256 avant d'installer. La nouvelle version doit être signée avec **la même clé**
