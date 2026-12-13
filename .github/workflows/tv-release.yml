@@ -16,6 +16,13 @@ on:
 permissions:
   contents: write
 
+# Une release créée sur GitHub crée aussi le tag : les deux déclencheurs partent ensemble.
+# Ils s'exécutent alors l'un après l'autre (jamais en parallèle), et chaque exécution
+# remplace l'APK et update.json ensemble : la paire publiée reste toujours cohérente.
+concurrency:
+  group: tv-release-${{ github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
