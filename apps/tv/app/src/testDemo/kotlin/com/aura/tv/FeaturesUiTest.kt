@@ -75,7 +75,7 @@ class FeaturesUiTest {
                 "/list.m3u" -> MockResponse.Builder().code(200).body(playlist()).build()
                 "/guide.xml" -> MockResponse.Builder().code(200).body(SourcesUiTest.GUIDE).build()
                 "/update.json" -> MockResponse.Builder().code(200).body(
-                    """{"versionCode":99,"versionName":"0.3.0","apkUrl":"${server.url("/aura.apk")}","sha256":"${"a".repeat(64)}","size":3100000,
+                    """{"versionCode":300,"versionName":"0.3.0","apkUrl":"${server.url("/aura.apk")}","sha256":"${"a".repeat(64)}","size":3100000,
                        "notes":"Catégories et pays masquables · versions 4K / VOSTFR regroupées · épisode suivant automatique · liste des chaînes pendant le direct."}""",
                 ).build()
                 else -> MockResponse.Builder().code(404).build()
