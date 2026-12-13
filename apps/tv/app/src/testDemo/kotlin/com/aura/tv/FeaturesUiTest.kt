@@ -273,6 +273,22 @@ class FeaturesUiTest {
         assertEquals(0, compose.onAllNodes(hasTestTag("deleteProfile_p1")).fetchSemanticsNodes().size)
     }
 
+    @Test fun videoPreviewCanBeTurnedOff() {
+        val container = containerWithSource()
+        val prefs = com.aura.tv.ui.common.PreviewPrefs(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        assertTrue("activé par défaut", prefs.enabled)
+        show(container) { ShellScreen(nav.navigator, initialTab = ShellTab.SETTINGS) }
+        compose.onNodeWithTag("settingsNav_CATALOG").requestFocus()
+        compose.waitForIdle()
+        compose.onNodeWithTag("previewToggle").requestFocus()
+        compose.waitForIdle()
+        shot("48_settings_catalog_preview")
+        compose.onNodeWithTag("previewToggle").performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        assertFalse(prefs.enabled)
+        compose.onNodeWithTag("previewToggle").assertTextContains("Désactivé")
+    }
+
     @Test fun introPlaysThenOpensTheApp() {
         val container = testContainer()
         var finished = false

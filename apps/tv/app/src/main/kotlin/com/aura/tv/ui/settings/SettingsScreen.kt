@@ -103,6 +103,8 @@ fun SettingsScreen(navigator: AuraNavigator) {
     val introPrefs = remember { IntroPrefs(context) }
     var introSound by remember { mutableStateOf(introPrefs.sound) }
     var introEnabled by remember { mutableStateOf(introPrefs.enabled) }
+    val previewPrefs = remember { com.aura.tv.ui.common.PreviewPrefs(context) }
+    var previewEnabled by remember { mutableStateOf(previewPrefs.enabled) }
     val hasPin = container.parental?.hasPin?.collectAsState()?.value ?: false
     val unlocked = container.parental?.unlocked?.collectAsState()?.value ?: false
     val profileState = container.household?.store?.state?.collectAsState()?.value
@@ -110,7 +112,7 @@ fun SettingsScreen(navigator: AuraNavigator) {
     fun subtitle(s: SettingsSection): String = when (s) {
         SettingsSection.SOURCES -> when (sources.size) { 0 -> "Aucune source"; 1 -> "1 source"; else -> "${sources.size} sources" }
         SettingsSection.PROFILES -> profileState?.let { "${it.profiles.size} profil${if (it.profiles.size > 1) "s" else ""} · ${it.active.name}" } ?: ""
-        SettingsSection.CATALOG -> "Catégories, numérotation"
+        SettingsSection.CATALOG -> "Catégories, aperçu vidéo"
         SettingsSection.PARENTAL -> when { unlocked -> "Déverrouillé"; hasPin -> "Code actif"; else -> "Aucun code" }
         SettingsSection.SOUND -> if (introEnabled) "Son : ${introSound.label}" else "Animation désactivée"
         SettingsSection.UPDATE -> "Version ${BuildConfig.VERSION_NAME}"
@@ -168,6 +170,16 @@ fun SettingsScreen(navigator: AuraNavigator) {
                                 }
                             } else {
                                 Text("Ajoutez d'abord une source.", style = AuraTheme.type.body, color = AuraColors.OnSurfaceMuted)
+                            }
+                        }
+                        SettingsCard("Aperçu vidéo", "Après 3 secondes sur un film ou une chaîne de l'accueil, sa vidéo s'anime en fond, sans le son. Désactivez-le si la connexion est limitée.") {
+                            with(entry) {
+                                AuraButton(
+                                    if (previewEnabled) "Activé" else "Désactivé",
+                                    onClick = { previewEnabled = !previewEnabled; previewPrefs.enabled = previewEnabled },
+                                    icon = if (previewEnabled) AuraIcons.Check else null,
+                                    modifier = Modifier.remembered("previewToggle").testTag("previewToggle"),
+                                )
                             }
                         }
                         SettingsCard("Numérotation des chaînes", "Plan utilisé : ${container.channelPlan.source}. Les chaînes absentes du plan sont numérotées à partir de 1000.")

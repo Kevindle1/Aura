@@ -53,6 +53,7 @@ fun AuraTestHarness(container: AppContainer, content: @Composable () -> Unit) {
             LocalAppContainer provides container,
             LocalSynchronousImages provides true,
             LocalNow provides FIXED_NOW,
+            com.aura.tv.ui.common.LocalVideoPreview provides false,
         ) {
             // Même fond que la navigation de l'app : les captures montrent ce que voit l'utilisateur.
             androidx.compose.foundation.layout.Box(

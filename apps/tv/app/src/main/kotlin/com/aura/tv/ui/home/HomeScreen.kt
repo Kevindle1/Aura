@@ -127,7 +127,17 @@ fun HomeContentView(
     val entry = rememberEntryFocus(screenKey, LocalAllowFocusGrab.current)
     val listState = rememberLazyListState()
 
+    // Aperçu vidéo : film ou chaîne focalisé quelques secondes (jamais la mise en avant ni une série).
+    var previewTile by remember { mutableStateOf<HomeTile?>(null) }
+    val previewId = when (val t = previewTile) {
+        is HomeTile.Poster -> (t.item as? Movie)?.id
+        is HomeTile.Live -> t.channel.id
+        else -> null
+    }
+
     val open: (HomeTile) -> Unit = { tile ->
+        // Coupe l'aperçu avant la lecture : beaucoup d'abonnements n'acceptent qu'une connexion.
+        previewTile = null
         when (tile) {
             is HomeTile.Poster -> openItem(tile.item, navigator)
             is HomeTile.Resume -> navigator.play(tile.episode?.id ?: tile.item.id, true)
@@ -138,6 +148,7 @@ fun HomeContentView(
 
     Box(Modifier.fillMaxSize()) {
         ImmersiveBackdrop(image = (if (heroHasFocus) featuredInfo else focused)?.backdrop)
+        com.aura.tv.ui.common.VideoPreview(if (heroHasFocus) null else previewId)
         // Halo de la plateforme focalisée : on reconnaît Netflix, Disney+… à la couleur.
         val tint = if (heroHasFocus) null else focused?.tint
         val tintAlpha by animateFloatAsState(if (tint != null) 1f else 0f, tween(AuraMotion.StandardMillis), label = "tint")
@@ -185,7 +196,7 @@ fun HomeContentView(
                     HomeRow(
                         section = section,
                         entry = entry,
-                        onFocus = { focused = it.toFocusInfo(now) },
+                        onFocus = { focused = it.toFocusInfo(now); previewTile = it },
                         onOpen = open,
                     )
                 }
