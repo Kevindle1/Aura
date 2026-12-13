@@ -24,9 +24,14 @@ data class FocusInfo(
 )
 
 fun MediaItem.metaLine(): String = when (this) {
-    is Movie -> listOfNotNull(year.toString(), genres.take(2).joinToString(", ").ifEmpty { null }, Formatting.duration(durationMinutes).ifEmpty { null }, quality)
+    is Movie -> listOfNotNull(year.takeIf { it > 0 }?.toString(), genres.take(2).joinToString(", ").ifEmpty { null }, Formatting.duration(durationMinutes).ifEmpty { null }, quality)
         .joinToString("  ·  ")
-    is Series -> listOfNotNull(Formatting.years(firstYear, lastYear), genres.take(2).joinToString(", ").ifEmpty { null }, Formatting.seasons(seasons.size))
+    // Années et saisons inconnues tant que la source ne les a pas fournies (épisodes chargés à l'ouverture).
+    is Series -> listOfNotNull(
+        firstYear.takeIf { it > 0 }?.let { Formatting.years(it, lastYear) },
+        genres.take(2).joinToString(", ").ifEmpty { null },
+        seasons.size.takeIf { it > 0 }?.let(Formatting::seasons),
+    )
         .joinToString("  ·  ")
 }
 

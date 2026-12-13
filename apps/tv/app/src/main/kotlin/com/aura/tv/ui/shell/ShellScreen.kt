@@ -48,6 +48,7 @@ import com.aura.tv.ui.browse.BrowseScreen
 import com.aura.tv.ui.home.HomeScreen
 import com.aura.tv.ui.live.LiveScreen
 import com.aura.tv.ui.search.SearchScreen
+import com.aura.tv.ui.settings.SettingsScreen
 
 /** Faux = l'utilisateur parcourt la barre d'onglets : l'écran affiché ne doit pas prendre le focus. */
 val LocalAllowFocusGrab = staticCompositionLocalOf { true }
@@ -55,7 +56,7 @@ val LocalAllowFocusGrab = staticCompositionLocalOf { true }
 /** Heure courante (EPG, progression du direct). Rafraîchie toutes les 30 s ; figée dans les tests. */
 val LocalNow = staticCompositionLocalOf { System.currentTimeMillis() }
 
-enum class ShellTab(val label: String) { HOME("Accueil"), MOVIES("Films"), SERIES("Séries"), LIVE("Direct"), SEARCH("Recherche") }
+enum class ShellTab(val label: String) { HOME("Accueil"), MOVIES("Films"), SERIES("Séries"), LIVE("Direct"), SEARCH("Recherche"), SETTINGS("Réglages") }
 
 val TopBarHeight = 64.dp
 
@@ -81,6 +82,7 @@ fun ShellScreen(navigator: AuraNavigator, initialTab: ShellTab = ShellTab.HOME) 
                 ShellTab.SERIES -> BrowseScreen(BrowseKind.SERIES, navigator)
                 ShellTab.LIVE -> LiveScreen(navigator)
                 ShellTab.SEARCH -> SearchScreen(navigator)
+                ShellTab.SETTINGS -> SettingsScreen(navigator)
             }
         }
         TopBar(

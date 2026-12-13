@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Les sources sont choisies par l'utilisateur : serveurs Jellyfin/Emby du réseau local
+  (http://192.168.x.x:8096) et nombreux serveurs IPTV en HTTP. Le HTTP en clair est donc
+  autorisé ; l'écran Réglages signale chaque source non chiffrée (ADR 015).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

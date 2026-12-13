@@ -97,7 +97,7 @@ fun HomeScreen(navigator: AuraNavigator) {
         HomeUiState.Loading -> Unit
         HomeUiState.Empty -> EmptyState(
             title = "Bienvenue dans AURA",
-            message = "Ajoutez une source compatible depuis les réglages pour retrouver vos films, séries et chaînes ici.",
+            message = "Ajoutez une source (M3U, Xtream Codes, Jellyfin ou Emby) dans Réglages pour retrouver vos films, séries et chaînes ici.",
         )
         is HomeUiState.Ready -> HomeContentView(s.content, navigator)
     }

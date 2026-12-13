@@ -11,6 +11,7 @@ import com.aura.tv.model.CatalogRepository
 import com.aura.tv.model.ChannelPlan
 import com.aura.tv.model.FavoritesRepository
 import com.aura.tv.model.ProgressRepository
+import com.aura.tv.sources.SourceManager
 
 /**
  * Conteneur de dépendances manuel (ADR : pas de framework d'injection pour une app de cette taille).
@@ -20,10 +21,11 @@ class AppContainer(
     val catalog: CatalogRepository,
     val progress: ProgressRepository,
     val favorites: FavoritesRepository,
-) {
+    /** Sources de l'utilisateur (M3U, Xtream, Jellyfin, Emby). `null` = pas de gestion de sources (tests). */
+    val sources: SourceManager? = null,
     /** Numérotation des chaînes (plan Freebox officiel embarqué) : saisie d'un numéro à la télécommande. */
-    val channelPlan: ChannelPlan by lazy { ChannelPlan.free() }
-}
+    val channelPlan: ChannelPlan = ChannelPlan.free(),
+)
 
 class AuraApplication : Application(), SingletonImageLoader.Factory {
 

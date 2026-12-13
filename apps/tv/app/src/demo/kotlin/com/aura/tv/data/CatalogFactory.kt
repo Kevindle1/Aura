@@ -2,17 +2,24 @@ package com.aura.tv.data
 
 import android.content.Context
 import com.aura.tv.AppContainer
+import com.aura.tv.model.ChannelPlan
 import com.aura.tv.model.InMemoryFavoritesRepository
+import com.aura.tv.sources.SourcesCatalog
+import com.aura.tv.sources.Vault
 import com.aura.tv.model.InMemoryProgressRepository
 import com.aura.tv.model.MediaId
 import com.aura.tv.model.WatchProgress
 
-/** Build « demo » : catalogue de démonstration avec quelques progressions pour illustrer la reprise. */
+/**
+ * Build « demo » : catalogue de démonstration avec quelques progressions pour illustrer la reprise.
+ * Dès qu'une vraie source est ajoutée dans Réglages, elle remplace la démonstration.
+ */
 object CatalogFactory {
     fun create(
-        @Suppress("UNUSED_PARAMETER") context: Context,
+        context: Context,
         now: Long = System.currentTimeMillis(),
         clock: () -> Long = System::currentTimeMillis,
+        vault: Vault? = null,
     ): AppContainer {
         val min = 60_000L
         val progress = InMemoryProgressRepository(
@@ -25,6 +32,9 @@ object CatalogFactory {
             ),
         )
         val favorites = InMemoryFavoritesRepository(setOf(MediaId("demo:movie:wingit"), MediaId("demo:series:caminandes"), MediaId("demo:movie:singularity")))
-        return AppContainer(DemoCatalog(progress, favorites, clock), progress, favorites)
+        val plan = ChannelPlan.free()
+        val sources = if (vault != null) createSourceManager(context, vault, clock) else createSourceManager(context, clock = clock)
+        val catalog = SourcesCatalog(sources, progress, favorites, plan, fallback = DemoCatalog(progress, favorites, clock))
+        return AppContainer(catalog, progress, favorites, sources, plan)
     }
 }

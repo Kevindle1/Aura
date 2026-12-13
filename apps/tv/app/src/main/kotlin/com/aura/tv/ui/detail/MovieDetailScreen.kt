@@ -147,7 +147,7 @@ fun MovieDetailContent(
                             items(related, key = { it.id.value }) { other ->
                                 PosterCard(
                                     title = other.title,
-                                    subtitle = other.year.toString(),
+                                    subtitle = other.year.takeIf { it > 0 }?.toString().orEmpty(),
                                     poster = other.poster,
                                     width = 112.dp,
                                     onClick = { navigator.openMovie(other.id) },

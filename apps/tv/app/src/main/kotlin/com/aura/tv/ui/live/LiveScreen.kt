@@ -78,7 +78,7 @@ fun LiveScreen(navigator: AuraNavigator) {
     val channels by produceState<List<Channel>?>(null) { value = catalog.channels() }
     val loaded = channels ?: return
     if (loaded.isEmpty()) {
-        EmptyState("Télévision en direct", "Vos chaînes et le guide des programmes apparaîtront ici une fois une source ajoutée.")
+        EmptyState("Télévision en direct", "Vos chaînes et le guide des programmes apparaîtront ici une fois une source ajoutée dans Réglages.")
         return
     }
     LiveContent(loaded, navigator)

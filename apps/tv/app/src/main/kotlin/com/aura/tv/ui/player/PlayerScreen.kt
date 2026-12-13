@@ -162,7 +162,12 @@ fun PlayerScreen(
     // Préparation : reprise à la dernière position si demandée.
     LaunchedEffect(uri) {
         val source = uri ?: return@LaunchedEffect
-        player.setMediaItem(Media3Item.fromUri(source))
+        player.setMediaItem(
+            Media3Item.Builder().setUri(source)
+                // Les flux HLS de sources IPTV n'ont pas toujours l'extension .m3u8 en fin d'adresse.
+                .apply { if (source.substringBefore('?').endsWith(".m3u8", ignoreCase = true)) setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8) }
+                .build(),
+        )
         if (resume && currentId == id) container.progress.get(id)?.takeIf { it.isResumable }?.let { player.seekTo(it.positionMillis) }
         player.prepare()
         player.playWhenReady = true

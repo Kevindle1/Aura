@@ -1,0 +1,202 @@
+package com.aura.tv.sources
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Chiffrement local des données sensibles. Implémentation Android : clé AES-GCM du Keystore,
+ * non exportable (voir app/…/KeystoreVault.kt).
+ */
+interface Vault {
+    fun seal(plain: ByteArray): ByteArray
+    fun open(sealed: ByteArray): ByteArray
+}
+
+/** État d'une source dans les réglages. */
+data class SourceState(
+    val config: SourceConfig,
+    val status: Status,
+    val snapshot: SourceSnapshot? = null,
+    /** Message d'erreur affichable (français, sans URL ni identifiant). */
+    val error: String? = null,
+) {
+    enum class Status { SYNCING, READY, ERROR }
+
+    val channelCount get() = snapshot?.channels?.size ?: 0
+    val movieCount get() = snapshot?.movies?.size ?: 0
+    val seriesCount get() = snapshot?.series?.size ?: 0
+    val guideCount get() = snapshot?.programs?.size ?: 0
+}
+
+/**
+ * Gestion des sources : ajout (test de connexion compris), synchronisation, suppression, cache.
+ *
+ * Sur disque, dans [dir] :
+ *  - `sources.json` : configurations, sans aucun secret ;
+ *  - `secrets/<id>.bin` : secrets chiffrés par le [Vault] ;
+ *  - `cache/<id>.bin` : dernier catalogue lu, chiffré (une URL de flux M3U peut contenir des identifiants).
+ */
+class SourceManager(
+    private val dir: File,
+    private val vault: Vault,
+    connectors: List<SourceConnector>,
+    private val scope: CoroutineScope,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val newId: () -> String = { UUID.randomUUID().toString().replace("-", "").take(10) },
+) {
+    private val connectors = connectors.associateBy { it.type }
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+    private val mutex = Mutex()
+    private val secrets = ConcurrentHashMap<String, SourceSecrets>()
+    private val episodeCache = ConcurrentHashMap<String, List<SEpisode>>()
+
+    private val state = MutableStateFlow<List<SourceState>>(emptyList())
+    val sources: StateFlow<List<SourceState>> = state.asStateFlow()
+
+    private val _loaded = MutableStateFlow(false)
+    /** Vrai une fois les configurations et caches relus depuis le disque. */
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+
+    val types: List<SourceType> get() = SourceType.entries.filter { it in connectors }
+
+    private val configFile get() = File(dir, "sources.json")
+    private fun secretFile(id: String) = File(dir, "secrets/$id.bin")
+    private fun cacheFile(id: String) = File(dir, "cache/$id.bin")
+
+    /** Relit les sources et leurs caches, puis resynchronise celles dont le cache est plus vieux que [maxAgeMillis]. */
+    fun start(maxAgeMillis: Long = 12 * 3_600_000L) {
+        // Aucune source enregistrée : rien à relire, l'interface n'attend pas.
+        if (!configFile.exists()) { _loaded.value = true; return }
+        scope.launch {
+            load()
+            state.value.filter { s -> s.snapshot == null || clock() - s.snapshot.fetchedAtMillis > maxAgeMillis }
+                .forEach { sync(it.config.id) }
+        }
+    }
+
+    suspend fun load() = withContext(Dispatchers.IO) {
+        val configs = runCatching {
+            if (configFile.exists()) json.decodeFromString(ListSerializer(SourceConfig.serializer()), configFile.readText()) else emptyList()
+        }.getOrDefault(emptyList())
+        val states = configs.map { config ->
+            runCatching { secrets[config.id] = json.decodeFromString(SourceSecrets.serializer(), String(vault.open(secretFile(config.id).readBytes()))) }
+            val snapshot = runCatching {
+                cacheFile(config.id).takeIf { it.exists() }?.let {
+                    json.decodeFromString(SourceSnapshot.serializer(), String(vault.open(it.readBytes())))
+                }
+            }.getOrNull()
+            when {
+                secrets[config.id] == null -> SourceState(config, SourceState.Status.ERROR, snapshot,
+                    "Identifiants illisibles sur cet appareil : supprimez puis ajoutez à nouveau la source.")
+                else -> SourceState(config, SourceState.Status.READY, snapshot)
+            }
+        }
+        state.value = states
+        _loaded.value = true
+    }
+
+    /**
+     * Teste la connexion, lit le catalogue et enregistre la source. Lève [SourceException] avec un
+     * message affichable ; rien n'est enregistré en cas d'échec.
+     */
+    suspend fun add(draft: SourceDraft): SourceState {
+        val connector = connectors[draft.type]
+            ?: throw SourceException(SourceException.Kind.INVALID_INPUT, "Type de source non pris en charge.")
+        val id = newId()
+        val connected = connector.connect(id, draft, clock())
+        val snapshot = connector.fetch(connected.config, connected.secrets, clock())
+        val added = SourceState(connected.config, SourceState.Status.READY, snapshot)
+        mutex.withLock {
+            withContext(Dispatchers.IO) {
+                writeSealed(secretFile(id), json.encodeToString(SourceSecrets.serializer(), connected.secrets))
+                writeSealed(cacheFile(id), json.encodeToString(SourceSnapshot.serializer(), snapshot))
+                secrets[id] = connected.secrets
+                state.update { it + added }
+                saveConfigs()
+            }
+        }
+        return added
+    }
+
+    suspend fun sync(id: String) {
+        val current = state.value.firstOrNull { it.config.id == id } ?: return
+        val connector = connectors[current.config.type] ?: return
+        val secret = secrets[id] ?: return
+        replace(id) { it.copy(status = SourceState.Status.SYNCING, error = null) }
+        try {
+            val snapshot = connector.fetch(current.config, secret, clock())
+            withContext(Dispatchers.IO) { writeSealed(cacheFile(id), json.encodeToString(SourceSnapshot.serializer(), snapshot)) }
+            episodeCache.keys.removeIf { it.startsWith("$id/") }
+            replace(id) { it.copy(status = SourceState.Status.READY, snapshot = snapshot, error = null) }
+        } catch (e: SourceException) {
+            replace(id) { it.copy(status = SourceState.Status.ERROR, error = e.message) }
+        } catch (e: Exception) {
+            replace(id) { it.copy(status = SourceState.Status.ERROR, error = "Synchronisation impossible.") }
+        }
+    }
+
+    fun syncInBackground(id: String) {
+        scope.launch { sync(id) }
+    }
+
+    suspend fun remove(id: String) = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            state.update { list -> list.filterNot { it.config.id == id } }
+            secrets.remove(id)
+            episodeCache.keys.removeIf { it.startsWith("$id/") }
+            secretFile(id).delete()
+            cacheFile(id).delete()
+            saveConfigs()
+        }
+    }
+
+    /** Épisodes d'une série (chargés une fois par synchronisation). */
+    suspend fun episodes(sourceId: String, series: SSeries): List<SEpisode> {
+        series.episodes?.let { return it }
+        val key = "$sourceId/${series.key}"
+        episodeCache[key]?.let { return it }
+        val s = state.value.firstOrNull { it.config.id == sourceId } ?: return emptyList()
+        val connector = connectors[s.config.type] ?: return emptyList()
+        val secret = secrets[sourceId] ?: return emptyList()
+        val list = connector.episodes(s.config, secret, series)
+        episodeCache[key] = list
+        return list
+    }
+
+    /** Adresse de lecture. Ne jamais journaliser le résultat. */
+    fun streamUrl(sourceId: String, locator: String): String? {
+        val s = state.value.firstOrNull { it.config.id == sourceId } ?: return null
+        val secret = secrets[sourceId] ?: return null
+        return connectors[s.config.type]?.streamUrl(s.config, secret, locator)
+    }
+
+    private fun replace(id: String, f: (SourceState) -> SourceState) =
+        state.update { list -> list.map { if (it.config.id == id) f(it) else it } }
+
+    private fun saveConfigs() {
+        dir.mkdirs()
+        val tmp = File(dir, "sources.json.tmp")
+        tmp.writeText(json.encodeToString(ListSerializer(SourceConfig.serializer()), state.value.map { it.config }))
+        tmp.renameTo(configFile)
+    }
+
+    private fun writeSealed(file: File, text: String) {
+        file.parentFile?.mkdirs()
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        tmp.writeBytes(vault.seal(text.toByteArray()))
+        tmp.renameTo(file)
+    }
+}

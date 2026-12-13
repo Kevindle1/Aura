@@ -6,7 +6,10 @@
 3. Secrets jamais dans Git, jamais dans les logs, jamais dans une URL envoyée à un tiers quand c'est évitable.
 
 ## 2. Identifiants des sources
-- **TV / Android** : chiffrés avec une clé AES-GCM d'Android Keystore (Tink), en base Room uniquement sous forme chiffrée.
+- **TV / Android** (implémenté, ADR 016) : chiffrés AES-256-GCM avec une clé Android Keystore non exportable (`KeystoreVault`). Sur disque : `sources.json` sans aucun secret ; `secrets/<id>.bin` et `cache/<id>.bin` chiffrés. `allowBackup=false`. Jellyfin/Emby : le mot de passe sert une seule fois à obtenir un jeton ; seul le jeton est conservé.
+- Les messages d'erreur des connecteurs ne contiennent jamais d'URL (test automatisé `unreachableServerMessageHasNoCredentials`) ; `SourceSecrets.toString()` est masqué ; le formulaire masque le mot de passe et le paramètre `password=` des adresses.
+- Aucun secret n'est envoyé ailleurs qu'au serveur de la source choisi par l'utilisateur (pas d'AURA Cloud, pas de TMDb). La lecture se fait directement entre le téléviseur et ce serveur : AURA ne relaie aucun flux.
+- HTTP en clair autorisé (serveurs locaux, IPTV) : chaque source HTTP est signalée « Connexion non chiffrée » dans Réglages.
 - **iOS** : Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`).
 - **Synchronisation optionnelle des sources** (étape 5+) : coffre chiffré de bout en bout.
   Clé de coffre aléatoire, chiffrée par une clé dérivée d'une **phrase de récupération** (Argon2id) et par la clé publique de chaque appareil associé. Le serveur ne stocke que `vault_blob` opaque. Perdre la phrase = perdre le coffre (assumé, documenté à l'utilisateur).

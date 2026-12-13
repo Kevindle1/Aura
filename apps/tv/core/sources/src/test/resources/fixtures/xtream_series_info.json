@@ -1,0 +1,4 @@
+{"seasons":[],"info":{"name":"Le Bureau des légendes"},"episodes":{
+ "1":[{"id":"9001","episode_num":1,"title":"Le Bureau des légendes - S01E01 - Épisode pilote","container_extension":"mkv","info":{"plot":"Retour de Damas.","duration_secs":3120,"movie_image":"http://img/e1.jpg"},"season":1},
+      {"id":"9002","episode_num":"2","title":"Le Bureau des légendes - S01E02","container_extension":"mkv","info":{},"season":1}],
+ "2":[{"id":"9010","episode_num":1,"title":"Nouvelle mission","container_extension":"mp4","info":{"duration_secs":"3000"},"season":2}]}}

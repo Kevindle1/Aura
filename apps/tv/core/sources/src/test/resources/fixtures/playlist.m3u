@@ -1,0 +1,15 @@
+#EXTM3U url-tvg="EPG_URL"
+#EXTINF:-1 tvg-id="TF1.fr" tvg-name="TF1" tvg-logo="http://logos/tf1.png" group-title="FR | GÉNÉRALISTES",FR | TF1 HD
+http://stream.example/live/u/p/1.ts
+#EXTINF:-1 tvg-id="france2.fr" group-title="FR | GÉNÉRALISTES",France 2
+http://stream.example/live/u/p/2.m3u8
+#EXTINF:-1 tvg-id="" group-title="Locales",Ma Chaîne Locale
+http://stream.example/live/u/p/3.ts
+#EXTINF:-1 tvg-logo="http://img/dune.jpg" group-title="FR | FILMS SF",Dune (2021)
+http://stream.example/movie/u/p/10.mkv
+#EXTINF:-1 group-title="FR | SÉRIES",The Office S01 E01
+http://stream.example/series/u/p/100.mp4
+#EXTINF:-1 group-title="FR | SÉRIES",The Office S01 E02
+http://stream.example/series/u/p/101.mp4
+#EXTINF:-1 group-title="FR | SÉRIES",The Office S02E01
+http://stream.example/series/u/p/102.mp4

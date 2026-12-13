@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.test.core.app.ApplicationProvider
 import com.aura.tv.data.CatalogFactory
+import com.aura.tv.sources.Vault
 import com.aura.tv.designsystem.AuraTheme
 import com.aura.tv.designsystem.LocalSynchronousImages
 import com.aura.tv.ui.AuraNavigator
@@ -28,12 +29,19 @@ class RecordingNavigator {
         back = { events += "back" },
         openPlatform = { events += "platform:${it?.id ?: "aura"}" },
         openGuide = { events += "guide:${it?.value.orEmpty()}" },
+        openAddSource = { events += "addSource" },
     )
 }
 
 fun testContainer(): AppContainer {
     TimeZone.setDefault(TimeZone.getTimeZone("Europe/Paris"))
-    return CatalogFactory.create(ApplicationProvider.getApplicationContext(), now = FIXED_NOW, clock = { FIXED_NOW })
+    return CatalogFactory.create(ApplicationProvider.getApplicationContext(), now = FIXED_NOW, clock = { FIXED_NOW }, vault = TestVault())
+}
+
+/** Le Keystore Android n'existe pas sous Robolectric : coffre de test (réversible, jamais en clair). */
+class TestVault : Vault {
+    override fun seal(plain: ByteArray) = plain.map { (it.toInt() xor 0x5A).toByte() }.toByteArray()
+    override fun open(sealed: ByteArray) = sealed.map { (it.toInt() xor 0x5A).toByte() }.toByteArray()
 }
 
 @Composable

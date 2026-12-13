@@ -105,7 +105,7 @@ fun GuideScreen(initialChannel: MediaId?, navigator: AuraNavigator) {
     val channels by produceState<List<Channel>?>(null) { value = catalog.channels().sortedBy { it.number } }
     val loaded = channels ?: return
     if (loaded.isEmpty()) {
-        EmptyState("Guide des programmes", "Le guide apparaîtra ici une fois une source de chaînes ajoutée.")
+        EmptyState("Guide des programmes", "Le guide apparaîtra ici une fois une source de chaînes ajoutée dans Réglages.")
         return
     }
     GuideContent(loaded, initialChannel, catalog.isDemo, navigator)

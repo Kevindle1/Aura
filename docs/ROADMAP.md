@@ -43,4 +43,13 @@ L'étape 1a (maquettes HTML) a été sautée à votre demande : la DA est évalu
 | Direct : saisie du numéro, univers, 63 → Netflix | Testée | Capture 15, test de navigation |
 | Lecteur direct : zapping ▲▼ / CH±, bandeau d'infos | Implémentée | Capture 16 (bandeau seul) ; zapping non testé sur appareil |
 | Guide des programmes en grille (2 h visibles, ligne « maintenant », numéros, 26 → guide) | Testée | Captures 17–18, `GuideTest`, test de navigation |
+| Réglages > Sources : choix du type, formulaire, « Tester et ajouter », synchroniser, supprimer | Testée | Captures 19–24, `SourcesUiTest` (serveur local de test) |
+| Source **M3U / M3U8** (direct, films, séries par S01E02, guide `url-tvg` ou XMLTV choisi, .xml.gz) | Testée | `M3uTest`, `XmltvTest`, `ConnectorsTest` sur serveur simulé ; **aucune playlist réelle essayée** |
+| Source **Xtream Codes** (direct, films, séries + épisodes à la demande, guide xmltv.php, compte expiré) | Testée | `ConnectorsTest` sur réponses simulées ; **aucun serveur réel essayé** |
+| Source **Jellyfin / Emby** (films, séries, épisodes, lecture directe) | Testée | `ConnectorsTest` sur réponses simulées ; direct (Live TV) **Prévue** |
+| Chiffrement des secrets (Keystore AES-GCM) | Implémentée | Contrat testé avec un coffre de test (Robolectric n'a pas de Keystore) ; **non vérifié sur appareil** |
+| Démo remplacée par les vraies sources dès la première ajoutée | Testée | `SourcesUiTest` |
+| Lecture réelle des flux des sources (TS, HLS, MKV…) | **Prévue** | À valider sur la Philips avec vos sources |
+| Progression / favoris persistants | **Prévue** | En mémoire seulement pour l'instant |
+| Portails Stalker / MAG | Exclue | ADR 015 |
 | Tout ce qui précède sur la Philips | **Prévue** | Installation adb à faire |

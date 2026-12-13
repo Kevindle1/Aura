@@ -134,8 +134,8 @@ fun BrowseGrid(kind: BrowseKind, items: List<MediaItem>, navigator: AuraNavigato
                 PosterCard(
                     title = item.title,
                     subtitle = when (item) {
-                        is Movie -> item.year.toString()
-                        is Series -> "${item.firstYear}"
+                        is Movie -> item.year.takeIf { it > 0 }?.toString().orEmpty()
+                        is Series -> item.firstYear.takeIf { it > 0 }?.toString().orEmpty()
                     },
                     poster = item.poster,
                     width = 124.dp,

@@ -1,0 +1,2 @@
+{"Items":[{"Name":"Amélie","Id":"m1","ProductionYear":2001,"RunTimeTicks":73200000000,"Overview":"Une jeune serveuse…","Genres":["Comédie","Romance"],"People":[{"Name":"Jean-Pierre Jeunet","Type":"Director"},{"Name":"Audrey Tautou","Type":"Actor"}],"ImageTags":{"Primary":"p1"},"BackdropImageTags":["b1"],"DateCreated":"2026-11-01T10:00:00.0000000Z"},
+ {"Name":"Sans image","Id":"m2","ImageTags":{},"BackdropImageTags":[]}],"TotalRecordCount":2}

@@ -1,0 +1,187 @@
+package com.aura.tv.sources
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+
+/**
+ * Connecteur API Xtream Codes (player_api.php) : direct, films, séries (épisodes à la demande) et guide xmltv.php.
+ * Les identifiants ne servent qu'à parler au serveur choisi par l'utilisateur.
+ */
+class XtreamConnector(private val http: SourceHttp) : SourceConnector {
+    override val type = SourceType.XTREAM
+
+    override suspend fun connect(id: String, draft: SourceDraft, nowMillis: Long): Connected {
+        val name = requireName(draft)
+        val base = baseUrl(draft.url)
+        // Adresse « get.php?username=…&password=… » collée telle quelle : on en extrait les identifiants.
+        val pasted = SourceHttp.parseUserUrl(draft.url)
+        val username = draft.username.trim().ifEmpty { pasted.queryParameter("username").orEmpty() }
+        val password = draft.password.ifEmpty { pasted.queryParameter("password").orEmpty() }
+        requireCredentials(draft.copy(username = username, password = password))
+
+        val auth = http.getJson(api(base, username, password, null)) as? JsonObject
+            ?: throw SourceException(SourceException.Kind.BAD_FORMAT, "Ce serveur ne répond pas comme un serveur Xtream.")
+        val user = auth["user_info"] as? JsonObject
+            ?: throw SourceException(SourceException.Kind.BAD_FORMAT, "Ce serveur ne répond pas comme un serveur Xtream.")
+        if (user.str("auth") != "1") {
+            throw SourceException(SourceException.Kind.UNAUTHORIZED, "Accès refusé : identifiant ou mot de passe incorrect.")
+        }
+        val status = user.str("status")
+        if (status != null && !status.equals("Active", ignoreCase = true)) {
+            throw SourceException(SourceException.Kind.UNAUTHORIZED, "Abonnement inactif sur ce serveur (statut : $status).")
+        }
+        return Connected(
+            SourceConfig(id, type, name, serverUrl = base.toString().trimEnd('/'), username = username, createdAtMillis = nowMillis),
+            SourceSecrets(password = password),
+        )
+    }
+
+    override suspend fun fetch(config: SourceConfig, secrets: SourceSecrets, nowMillis: Long): SourceSnapshot {
+        val base = baseUrl(config.serverUrl)
+        val u = config.username
+        val p = secrets.password
+        suspend fun list(action: String): List<JsonObject> =
+            (http.getJson(api(base, u, p, action)) as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+        suspend fun categories(action: String): Map<String, String> =
+            list(action).associate { it.str("category_id").orEmpty() to it.str("category_name").orEmpty() }
+
+        val liveCats = categories("get_live_categories")
+        val channels = list("get_live_streams").mapNotNull { s ->
+            val id = s.str("stream_id") ?: return@mapNotNull null
+            SChannel(
+                key = id,
+                name = s.str("name").orEmpty().trim(),
+                group = liveCats[s.str("category_id")].orEmpty(),
+                logo = s.str("stream_icon")?.takeIf { it.isNotBlank() },
+                epgId = s.str("epg_channel_id")?.takeIf { it.isNotBlank() },
+                locator = "live:$id",
+            )
+        }
+
+        val vodCats = categories("get_vod_categories")
+        val movies = list("get_vod_streams").mapNotNull { s ->
+            val id = s.str("stream_id") ?: return@mapNotNull null
+            val (title, year) = M3u.titleAndYear(s.str("name").orEmpty())
+            SMovie(
+                key = id,
+                title = title,
+                year = s.str("year")?.toIntOrNull() ?: year,
+                genres = listOfNotNull(M3uConnector.cleanGroup(vodCats[s.str("category_id")].orEmpty())),
+                synopsis = s.str("plot").orEmpty(),
+                poster = s.str("stream_icon")?.takeIf { it.isNotBlank() },
+                addedAtMillis = s.str("added")?.toLongOrNull()?.times(1000),
+                locator = "movie:$id:${s.str("container_extension") ?: "mp4"}",
+            )
+        }
+
+        val seriesCats = categories("get_series_categories")
+        val series = list("get_series").mapNotNull { s ->
+            val id = s.str("series_id") ?: return@mapNotNull null
+            val (title, year) = M3u.titleAndYear(s.str("name").orEmpty())
+            SSeries(
+                key = id,
+                title = title,
+                year = s.str("releaseDate")?.take(4)?.toIntOrNull() ?: s.str("year")?.toIntOrNull() ?: year,
+                genres = s.str("genre")?.split(',', '/')?.map { it.trim() }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }
+                    ?: listOfNotNull(M3uConnector.cleanGroup(seriesCats[s.str("category_id")].orEmpty())),
+                synopsis = s.str("plot").orEmpty(),
+                creators = s.str("director")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
+                cast = s.str("cast")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.take(6).orEmpty(),
+                poster = s.str("cover")?.takeIf { it.isNotBlank() },
+                backdrop = (s["backdrop_path"] as? JsonArray)?.firstOrNull()?.let { (it as? JsonPrimitive)?.contentOrNull }?.takeIf { it.isNotBlank() },
+                addedAtMillis = s.str("last_modified")?.toLongOrNull()?.times(1000),
+            )
+        }
+
+        val programs = if (channels.isNotEmpty()) runCatching {
+            val epgIds = channels.mapNotNull { it.epgId?.lowercase() }.toSet()
+            val guide = http.get(xmltv(base, u, p)) { stream ->
+                Xmltv.parse(stream.reader(Charsets.UTF_8), nowMillis - SourceConnector.EPG_PAST_MS, nowMillis + SourceConnector.EPG_FUTURE_MS) { id, _ ->
+                    id.lowercase() in epgIds
+                }
+            }
+            M3uConnector.matchGuide(guide, channels)
+        }.getOrDefault(emptyMap()) else emptyMap()
+
+        return SourceSnapshot(config.id, nowMillis, channels, movies, series, programs)
+    }
+
+    override suspend fun episodes(config: SourceConfig, secrets: SourceSecrets, series: SSeries): List<SEpisode> {
+        val base = baseUrl(config.serverUrl)
+        val url = api(base, config.username, secrets.password, "get_series_info").newBuilder()
+            .addQueryParameter("series_id", series.key).build()
+        val root = http.getJson(url) as? JsonObject ?: return emptyList()
+        val bySeason = root["episodes"] as? JsonObject ?: return emptyList()
+        return bySeason.entries.flatMap { (seasonKey, list) ->
+            (list as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { e ->
+                val id = e.str("id") ?: return@mapNotNull null
+                val info = e["info"] as? JsonObject
+                val season = e.str("season")?.toIntOrNull() ?: seasonKey.toIntOrNull() ?: 1
+                val number = e.str("episode_num")?.toIntOrNull() ?: 0
+                SEpisode(
+                    key = id,
+                    season = season,
+                    number = number,
+                    title = e.str("title").orEmpty().let { t -> cleanEpisodeTitle(t, series.title) }.ifEmpty { "Épisode $number" },
+                    synopsis = info?.str("plot").orEmpty(),
+                    durationMinutes = info?.str("duration_secs")?.toIntOrNull()?.div(60),
+                    still = info?.str("movie_image")?.takeIf { it.isNotBlank() },
+                    locator = "series:$id:${e.str("container_extension") ?: "mp4"}",
+                )
+            }
+        }.sortedWith(compareBy({ it.season }, { it.number }))
+    }
+
+    override fun streamUrl(config: SourceConfig, secrets: SourceSecrets, locator: String): String {
+        val parts = locator.split(':')
+        val base = baseUrl(config.serverUrl)
+        val (kind, id) = parts[0] to parts.getOrElse(1) { "" }
+        val ext = parts.getOrElse(2) { "" }
+        val file = when (kind) {
+            "live" -> "$id.ts"
+            else -> "$id.$ext"
+        }
+        return base.newBuilder()
+            .addPathSegment(kind).addPathSegment(config.username).addPathSegment(secrets.password).addPathSegment(file)
+            .build().toString()
+    }
+
+    companion object {
+        /** Retire « player_api.php », « get.php » et la requête d'une adresse collée. */
+        fun baseUrl(raw: String): HttpUrl {
+            val url = SourceHttp.parseUserUrl(raw)
+            val segments = url.pathSegments.filter { it.isNotEmpty() && !it.endsWith(".php") }
+            return url.newBuilder().query(null).encodedPath("/").apply { segments.forEach { addPathSegment(it) } }.build()
+        }
+
+        fun api(base: HttpUrl, username: String, password: String, action: String?): HttpUrl =
+            base.newBuilder().addPathSegment("player_api.php")
+                .addQueryParameter("username", username).addQueryParameter("password", password)
+                .apply { if (action != null) addQueryParameter("action", action) }
+                .build()
+
+        fun xmltv(base: HttpUrl, username: String, password: String): HttpUrl =
+            base.newBuilder().addPathSegment("xmltv.php")
+                .addQueryParameter("username", username).addQueryParameter("password", password).build()
+
+        /** « Série - S01E02 - Titre » → « Titre ». */
+        fun cleanEpisodeTitle(raw: String, seriesTitle: String): String {
+            var t = raw.trim()
+            if (t.startsWith(seriesTitle, ignoreCase = true)) t = t.drop(seriesTitle.length)
+            t = t.replace(Regex("""^[\s\-|.]*[Ss]\d{1,2}\s*[Ee]\d{1,3}[\s\-|.]*"""), "")
+            return t.trim()
+        }
+    }
+}
+
+internal fun JsonObject.str(key: String): String? = when (val v: JsonElement? = this[key]) {
+    is JsonPrimitive -> v.contentOrNull?.takeIf { it != "null" }
+    else -> null
+}
+
+internal fun JsonArray?.orEmpty(): List<JsonElement> = this ?: emptyList()

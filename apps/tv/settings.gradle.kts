@@ -24,3 +24,4 @@ rootProject.name = "aura-tv"
 include(":app")
 include(":core:model")
 include(":core:designsystem")
+include(":core:sources")

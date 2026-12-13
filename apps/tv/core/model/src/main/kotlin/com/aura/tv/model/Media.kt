@@ -33,6 +33,9 @@ sealed interface MediaItem {
 
     /** Plateformes sur lesquelles le titre est disponible (source : TMDb / JustWatch à l'étape 3). */
     val platforms: List<Platform>
+
+    /** Date d'ajout dans la source (rangée « Derniers ajouts ») ; inconnue pour certaines sources. */
+    val addedAtMillis: Long?
 }
 
 data class Movie(
@@ -51,6 +54,7 @@ data class Movie(
     val quality: String? = null,
     override val attribution: String? = null,
     override val platforms: List<Platform> = emptyList(),
+    override val addedAtMillis: Long? = null,
 ) : MediaItem
 
 data class Series(
@@ -67,6 +71,7 @@ data class Series(
     val seasons: List<Season>,
     override val attribution: String? = null,
     override val platforms: List<Platform> = emptyList(),
+    override val addedAtMillis: Long? = null,
 ) : MediaItem {
     val episodeCount: Int get() = seasons.sumOf { it.episodes.size }
 }

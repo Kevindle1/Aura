@@ -29,6 +29,7 @@ import com.aura.tv.ui.detail.MovieDetailScreen
 import com.aura.tv.ui.detail.SeriesDetailScreen
 import com.aura.tv.ui.player.PlayerScreen
 import com.aura.tv.ui.shell.ShellScreen
+import com.aura.tv.ui.settings.AddSourceScreen
 
 val LocalAppContainer = staticCompositionLocalOf<AppContainer> { error("AppContainer non fourni") }
 
@@ -40,6 +41,7 @@ object Routes {
     const val PLAYER = "player/{id}?resume={resume}"
     const val PLATFORM = "platform/{id}"
     const val GUIDE = "guide?channel={channel}"
+    const val ADD_SOURCE = "sources/add"
 
     fun guide(channel: MediaId?) = "guide?channel=${channel?.value.orEmpty()}"
 
@@ -60,6 +62,8 @@ class AuraNavigator(
     val openPlatform: (Platform?) -> Unit = {},
     /** Guide des programmes en grille, positionné sur une chaîne. */
     val openGuide: (MediaId?) -> Unit = {},
+    /** Réglages : ajout d'une source (choix du type puis formulaire). */
+    val openAddSource: () -> Unit = {},
 )
 
 @Composable
@@ -72,6 +76,7 @@ fun AuraApp(container: AppContainer) {
         back = { nav.popBackStack() },
         openPlatform = { nav.navigate(Routes.platform(it)) },
         openGuide = { nav.navigate(Routes.guide(it)) },
+        openAddSource = { nav.navigate(Routes.ADD_SOURCE) },
     )
     val fade = tween<Float>(AuraMotion.StandardMillis)
     // Horloge partagée (EPG, progression du direct) rafraîchie toutes les 30 s.
@@ -105,6 +110,7 @@ fun AuraApp(container: AppContainer) {
                 val channel = entry.arguments?.getString("channel").orEmpty()
                 GuideScreen(channel.takeIf { it.isNotEmpty() }?.let(::MediaId), navigator)
             }
+            composable(Routes.ADD_SOURCE) { AddSourceScreen(onDone = { nav.popBackStack() }) }
             composable(Routes.PLATFORM) { entry ->
                 PlatformScreen(Platform.fromId(entry.arguments?.getString("id").orEmpty()), navigator)
             }

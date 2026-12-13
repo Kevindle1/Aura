@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE tv SYSTEM "xmltv.dtd">
+<tv generator-info-name="test">
+  <!-- commentaire -->
+  <channel id="TF1.fr"><display-name>TF1</display-name><icon src="http://logos/tf1.png"/></channel>
+  <channel id="F2"><display-name lang="fr">France 2</display-name></channel>
+  <channel id="Other"><display-name>Autre chaîne</display-name></channel>
+  <programme start="20261212200000 +0100" stop="20261212210000 +0100" channel="TF1.fr">
+    <title lang="fr">Journal &amp; météo</title>
+    <desc lang="fr"><![CDATA[Les <infos> du soir]]></desc>
+    <icon src="http://img/jt.jpg" />
+  </programme>
+  <programme start="20261212210000 +0100" stop="20261212230000 +0100" channel="TF1.fr">
+    <title>Film du soir</title>
+    <sub-title>Épisode &#233;tonnant</sub-title>
+  </programme>
+  <programme start="20261212200000 +0100" stop="20261212213000 +0100" channel="F2">
+    <title>Magazine</title>
+  </programme>
+  <programme start="20261201200000 +0100" stop="20261201210000 +0100" channel="F2">
+    <title>Trop ancien</title>
+  </programme>
+  <programme start="20261212200000 +0100" stop="20261212210000 +0100" channel="Other">
+    <title>Ignoré</title>
+  </programme>
+</tv>

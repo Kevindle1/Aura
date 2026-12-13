@@ -8,7 +8,7 @@ import com.aura.tv.model.currentProgram
 data class PlayerInfo(val title: String, val overline: String?, val isLive: Boolean, val isDemo: Boolean)
 
 suspend fun resolvePlayerInfo(catalog: CatalogRepository, id: MediaId): PlayerInfo? {
-    catalog.movie(id)?.let { return PlayerInfo(it.title, it.year.toString(), isLive = false, isDemo = catalog.isDemo) }
+    catalog.movie(id)?.let { return PlayerInfo(it.title, it.year.takeIf { y -> y > 0 }?.toString().orEmpty(), isLive = false, isDemo = catalog.isDemo) }
     catalog.episode(id)?.let { ep ->
         val series = catalog.seriesById(ep.seriesId)
         return PlayerInfo(

@@ -8,6 +8,7 @@ Application native Kotlin + Jetpack Compose for TV. **État : Étape 1b — prot
 |---|---|
 | `:app` | Application : coque, écrans, lecteur Media3, navigation. Variantes `demo` et `prod`. |
 | `:core:model` | Modèles de domaine (Kotlin pur), contrats `CatalogRepository` / `ProgressRepository` / `FavoritesRepository`, formats d'affichage. |
+| `:core:sources` | Connecteurs de sources (Kotlin pur) : M3U/M3U8 + XMLTV, Xtream Codes, Jellyfin, Emby ; `SourceManager` (ajout, synchro, cache chiffré) ; `SourcesCatalog` (catalogue AURA, numérotation Freebox). |
 | `:core:designsystem` | Thème AURA, polices (Inter, Instrument Serif — OFL), jetons générés, composants focusables. |
 
 Les jetons `core/designsystem/.../AuraTokens.kt` sont **générés** depuis `packages/design-tokens/tokens.json` :
@@ -17,8 +18,18 @@ Les jetons `core/designsystem/.../AuraTokens.kt` sont **générés** depuis `pac
 
 | Variante | Contenu | Identifiant |
 |---|---|---|
-| `demo` | Catalogue de démonstration **marqué « DÉMO »** à l'écran : films ouverts Blender (CC-BY) avec plateformes **fictives**, vrais noms et numéros de chaînes (plan Freebox) avec grille de programmes **fictive**, un flux de démonstration (Big Buck Bunny). | `com.aura.tv.demo` |
-| `prod` | **Aucun contenu fictif** : états vides tant qu'aucune source n'est configurée (étape 3). | `com.aura.tv` |
+| `demo` | Catalogue de démonstration **marqué « DÉMO »** à l'écran : films ouverts Blender (CC-BY) avec plateformes **fictives**, vrais noms et numéros de chaînes (plan Freebox) avec grille de programmes **fictive**, un flux de démonstration (Big Buck Bunny). Dès qu'une vraie source est ajoutée dans Réglages, elle remplace la démonstration. | `com.aura.tv.demo` |
+| `prod` | **Aucun contenu fictif** : uniquement les sources ajoutées dans Réglages ; états vides sinon. | `com.aura.tv` |
+
+## Sources (Réglages > Sources > Ajouter une source)
+
+| Type | Champs | Contenu |
+|---|---|---|
+| Playlist M3U | nom, adresse de la playlist, guide XMLTV (facultatif) | direct, films, séries (`S01E02`), guide `url-tvg` ou choisi |
+| Xtream Codes | nom, serveur, identifiant, mot de passe (une adresse `get.php?username=…` collée suffit) | direct, films, séries, guide `xmltv.php` |
+| Jellyfin / Emby | nom, serveur, utilisateur, mot de passe | films, séries (lecture du fichier d'origine) |
+
+Secrets chiffrés par le Keystore Android ; voir `docs/SECURITY.md` §2 et ADR 015–017.
 
 ## Prérequis
 
