@@ -85,11 +85,21 @@ object Versions {
         "SUBFRENCH", "LQ", "HQ", "CAM", "TS",
     )
     private val SEPARATORS = Regex("[\\s|\\-_.]+")
+    private val BRACKETS = Regex("[\\[(]([^\\])]{1,30})[\\])]")
+    private val NOT_LEADING = setOf("HD", "VO")
 
     /** « Dune 4K [VOSTFR] » → (« Dune », [4K, VOSTFR]). */
     fun split(title: String): Pair<String, List<String>> {
+        // Cas courant (aucune étiquette entre crochets, ni en début ou fin) : pas d'expression régulière.
+        val bracket = title.indexOfAny(charArrayOf('[', '('))
+        if (bracket < 0 || !bracketHasTag(title, bracket)) {
+            val first = firstWord(title); val last = lastWord(title)
+            if (first == null || first == last || (last.uppercase() !in TAGS && first.uppercase() !in TAGS)) {
+                if (bracket < 0) return title.trim() to emptyList()
+            }
+        }
         val tags = ArrayList<String>()
-        var t = title.replace(Regex("[\\[(]([^\\])]{1,30})[\\])]")) { m ->
+        var t = title.replace(BRACKETS) { m ->
             val words = m.groupValues[1].split(SEPARATORS).filter { it.isNotBlank() }
             if (words.isNotEmpty() && words.all { it.uppercase() in TAGS }) { tags += words.map { it.uppercase() }; " " } else m.value
         }.trim()
@@ -99,7 +109,7 @@ object Versions {
             if (words.size < 2) break
             when {
                 words.last().uppercase() in TAGS -> { tags += words.last().uppercase(); t = t.substring(0, t.lastIndexOf(words.last())).trimEnd(' ', '|', '-', '_', '.') }
-                words.first().uppercase() in TAGS && words.first().uppercase() !in setOf("HD", "VO") -> {
+                words.first().uppercase() in TAGS && words.first().uppercase() !in NOT_LEADING -> {
                     tags.add(0, words.first().uppercase()); t = t.substring(t.indexOf(words.first()) + words.first().length).trimStart(' ', '|', '-', '_', '.')
                 }
                 else -> break
@@ -107,6 +117,30 @@ object Versions {
         }
         val upper = title.uppercase()
         return t.trim().ifEmpty { title } to tags.distinct().sortedBy { upper.indexOf(it) }
+    }
+
+    private fun isSep(c: Char) = c.isWhitespace() || c == '|' || c == '-' || c == '_' || c == '.'
+    private fun firstWord(t: String): String? {
+        var i = 0; while (i < t.length && isSep(t[i])) i++
+        var j = i; while (j < t.length && !isSep(t[j])) j++
+        return if (i < j) t.substring(i, j) else null
+    }
+    private fun lastWord(t: String): String {
+        var j = t.length; while (j > 0 && isSep(t[j - 1])) j--
+        var i = j; while (i > 0 && !isSep(t[i - 1])) i--
+        return t.substring(i, j)
+    }
+    /** Vrai si un groupe entre crochets / parenthèses pourrait ne contenir que des étiquettes (« [VOSTFR] »). */
+    private fun bracketHasTag(t: String, from: Int): Boolean {
+        var i = from
+        while (i in t.indices) {
+            val close = t.indexOfAny(charArrayOf(']', ')'), i + 1)
+            if (close < 0) return false
+            val inner = t.substring(i + 1, close)
+            if (inner.split(' ', '|', '-', '_', '.').any { it.isNotEmpty() && it.uppercase() in TAGS }) return true
+            i = t.indexOfAny(charArrayOf('[', '('), close + 1)
+        }
+        return false
     }
 
     /** Ordre de préférence de la version jouée par défaut : HD stable avant 4K (débit) et SD. */

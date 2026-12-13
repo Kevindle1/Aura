@@ -42,7 +42,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
-import java.text.Normalizer
 import java.util.concurrent.ConcurrentHashMap
 
 /** Où lire un contenu : source + « locator » (l'adresse réelle n'est construite qu'au moment de jouer). */
@@ -80,6 +79,14 @@ class CatalogIndex(
             if (key.contains(q)) { out += item; if (out.size >= limit) break }
         }
         return out
+    }
+
+    /** Même index avec le guide des programmes de [snapshots] (chaînes inchangées). */
+    fun withPrograms(snapshots: List<SourceSnapshot>): CatalogIndex {
+        val byId = HashMap<MediaId, List<SProgram>>()
+        for (snap in snapshots) for (c in snap.channels) snap.programs[c.key]?.let { byId[mediaId(snap.sourceId, "c", c.key)] = it }
+        val updated = channels.map { ch -> ch.copy(programs = byId[ch.id].orEmpty().map(::toProgram)) }
+        return CatalogIndex(movies, series, updated, streams, rawSeries, adult, groups)
     }
 
     /** Index sans les contenus adultes. */
@@ -133,8 +140,11 @@ class CatalogIndex(
         /** Les chaînes absentes du plan sont numérotées à partir de 1000, dans l'ordre des sources. */
         const val FIRST_FREE_NUMBER = 1000
 
+        // Expressions préparées une fois : les recompiler pour chacun des 140 000 titres prenait
+        // plusieurs minutes sur un téléviseur (0.2.8).
+
         fun normalize(s: String): String =
-            Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase().trim()
+            com.aura.tv.model.TextFold.stripAccents(s).lowercase().trim()
 
         fun build(snapshots: List<SourceSnapshot>, plan: ChannelPlan?): CatalogIndex {
             val streams = HashMap<MediaId, StreamRef>()
@@ -148,19 +158,20 @@ class CatalogIndex(
             val movieTags = HashMap<MediaId, List<String>>()
             val taken = HashSet<Int>()
             val unmatched = ArrayList<Pair<SourceSnapshot, SChannel>>()
+            // Quelques dizaines de genres répétés sur 100 000 titres : détection « adulte » mémorisée.
+            val adultLabels = HashMap<String, Boolean>()
+            fun adultLabel(text: String) = adultLabels.getOrPut(text) { Parental.isAdultLabel(text) }
 
             fun channel(snap: SourceSnapshot, c: SChannel, number: Int, displayName: String): Channel {
                 val id = mediaId(snap.sourceId, "c", c.key)
                 streams[id] = StreamRef(snap.sourceId, c.locator)
-                if (c.adult || Parental.isAdultLabel(c.group) || Parental.isAdultLabel(c.name)) adult += id
+                if (c.adult || adultLabel(c.group) || Parental.isAdultLabel(c.name)) adult += id
                 if (c.group.isNotBlank()) groups[id] = groupKey(GroupKind.LIVE, c.group)
                 return Channel(
                     id = id, number = number, name = displayName,
                     category = M3uConnector.cleanGroup(c.group) ?: "Chaînes",
                     logo = c.logo?.let(ImageRef::Url),
-                    programs = snap.programs[c.key].orEmpty().map {
-                        Program(it.title, it.startMillis, it.endMillis, it.description, it.icon?.let(ImageRef::Url))
-                    },
+                    programs = snap.programs[c.key].orEmpty().map(::toProgram),
                 )
             }
 
@@ -176,7 +187,7 @@ class CatalogIndex(
                 for (m in snap.movies) {
                     val id = mediaId(snap.sourceId, "m", m.key)
                     streams[id] = StreamRef(snap.sourceId, m.locator)
-                    if (m.adult || m.genres.any(Parental::isAdultLabel)) adult += id
+                    if (m.adult || m.genres.any(::adultLabel)) adult += id
                     if (m.group.isNotBlank()) groups[id] = groupKey(GroupKind.MOVIE, m.group)
                     val (cleanTitle, tags) = Versions.split(m.title)
                     movieTags[id] = tags
@@ -190,7 +201,7 @@ class CatalogIndex(
                 for (s in snap.series) {
                     val id = mediaId(snap.sourceId, "s", s.key)
                     rawSeries[id] = snap.sourceId to s
-                    if (s.adult || s.genres.any(Parental::isAdultLabel)) adult += id
+                    if (s.adult || s.genres.any(::adultLabel)) adult += id
                     if (s.group.isNotBlank()) groups[id] = groupKey(GroupKind.SERIES, s.group)
                     series += toSeries(snap.sourceId, id, s, s.episodes, streams)
                 }
@@ -233,6 +244,8 @@ class CatalogIndex(
             return out
         }
 
+        fun toProgram(p: SProgram) = Program(p.title, p.startMillis, p.endMillis, p.description, p.icon?.let(ImageRef::Url))
+
         fun toSeries(sourceId: String, id: MediaId, s: SSeries, episodes: List<SEpisode>?, streams: MutableMap<MediaId, StreamRef>): Series {
             val seasons = episodes.orEmpty().groupBy { it.season }.toSortedMap().map { (number, list) ->
                 Season(number, list.map { e ->
@@ -249,8 +262,16 @@ class CatalogIndex(
             )
         }
 
-        private fun hex(text: String): String =
-            MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+        private val sha256 = ThreadLocal.withInitial { MessageDigest.getInstance("SHA-256") }
+        private val HEX = "0123456789abcdef".toCharArray()
+
+        /** 8 premiers octets du SHA-256 en hexadécimal (sans String.format, très lent sur Android). */
+        private fun hex(text: String): String {
+            val d = sha256.get().digest(text.toByteArray())
+            val out = CharArray(16)
+            for (i in 0 until 8) { val b = d[i].toInt() and 0xff; out[2 * i] = HEX[b ushr 4]; out[2 * i + 1] = HEX[b and 0x0f] }
+            return String(out)
+        }
 
         /**
          * Identifiant AURA stable : jamais l'identifiant brut du fournisseur (ARCHITECTURE §6).
@@ -334,6 +355,18 @@ class SourcesCatalog(
         // temps ; sans verrou, chacun le construisait (mémoire multipliée sur 100 000 titres).
         synchronized(buildLock) {
             cached?.let { if (reusable(it)) return it }
+            // Seul le guide a changé (mêmes listes de chaînes, films, séries) : on garde l'index et on ne
+            // remplace que les programmes des chaînes — pas de nouvelle « Préparation du catalogue ».
+            cached?.let { old ->
+                if (old.snapshots.size == snaps.size && old.snapshots.indices.all { i ->
+                        val a = old.snapshots[i]; val b = snaps[i]
+                        a.sourceId == b.sourceId && a.channels === b.channels && a.movies === b.movies && a.series === b.series
+                    }) {
+                    val c = Cached(snaps, old.full.withPrograms(snaps))
+                    cached = c
+                    return c
+                }
+            }
             // L'ancien index est libéré avant de construire le nouveau (pic de mémoire divisé par deux).
             cached = null
             loadedSeries.clear(); extraStreams.clear(); episodes.clear(); pendingSeries.clear()

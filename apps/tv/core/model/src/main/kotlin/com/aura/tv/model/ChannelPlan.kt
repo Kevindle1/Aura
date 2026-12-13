@@ -1,6 +1,5 @@
 package com.aura.tv.model
 
-import java.text.Normalizer
 
 /**
  * Plan de numérotation des chaînes (ex. numérotation Freebox).
@@ -80,21 +79,24 @@ class ChannelPlan(
             return ChannelPlan(name, source, entries)
         }
 
+        private val NON_ALNUM = Regex("[^a-z0-9]")
+        private val COUNTRY_PREFIX = Regex("^\\s*\\[?[A-Z]{2,3}\\]?\\s*[|:\\-]\\s*")
+        private val QUALITY = Regex("\\b(FHD|UHD|HD|SD|4K|HEVC|H265)\\b", RegexOption.IGNORE_CASE)
+
         /** Clé de comparaison : sans accents, sans casse, sans ponctuation ni espaces. */
         fun channelKey(name: String): String =
-            Normalizer.normalize(name, Normalizer.Form.NFD)
-                .replace(Regex("\\p{Mn}+"), "")
+            TextFold.stripAccents(name)
                 .lowercase()
                 .replace("+", "plus")
-                .replace(Regex("[^a-z0-9]"), "")
+                .replace(NON_ALNUM, "")
 
         /**
          * Retire les décorations courantes des listes de chaînes : préfixe de pays (« FR | », « FR: »),
          * mentions de qualité (HD, FHD, UHD, 4K, HEVC) et de fuseau (+1 exclu, c'est une autre chaîne).
          */
         fun stripDecorations(name: String): String =
-            name.replace(Regex("^\\s*\\[?[A-Z]{2,3}\\]?\\s*[|:\\-]\\s*"), "")
-                .replace(Regex("\\b(FHD|UHD|HD|SD|4K|HEVC|H265)\\b", RegexOption.IGNORE_CASE), "")
+            name.replace(COUNTRY_PREFIX, "")
+                .replace(QUALITY, "")
                 .trim()
     }
 }

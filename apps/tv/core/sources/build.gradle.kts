@@ -29,3 +29,13 @@ tasks.test {
     maxHeapSize = "256m"
     testLogging { showStandardStreams = true }
 }
+
+// Mesure « comme sur la TV » : ./gradlew :core:sources:test -Pbench (interpréteur seul, comme une
+// app fraîchement installée avant compilation par Android).
+tasks.test {
+    if (project.hasProperty("bench")) {
+        jvmArgs("-Xint")
+        systemProperty("aura.bench", "1")
+        filter { includeTestsMatching("*CatalogBuildBench*") }
+    }
+}

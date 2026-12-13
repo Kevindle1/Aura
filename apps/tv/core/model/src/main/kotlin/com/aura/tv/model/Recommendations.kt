@@ -119,13 +119,13 @@ object Recommendations {
      * comme le premier (« Shrek »), à condition qu'une suite existe.
      */
     fun sagaKey(title: String): SagaKey? {
-        val clean = title.replace(Regex("\\s*[\\[(].*?[\\])]"), "")
-            .replace(Regex("^[A-Z]{2,3}\\s*[|:\\-–]\\s*"), "") // préfixe de pays des listes IPTV : « FR - »
+        val clean = title.replace(BRACKETED, "")
+            .replace(COUNTRY, "") // préfixe de pays des listes IPTV : « FR - »
             .trim()
         // Sous-titre après « : » ou « - » : « Dune : Deuxième partie », « Mission: Impossible 2 - … ».
-        val head = clean.split(Regex("\\s[:\\-–]\\s|:\\s")).first().trim()
+        val head = clean.split(SUBTITLE).first().trim()
         val subtitle = clean.removePrefix(head).trimStart(' ', ':', '-', '–')
-        Regex("^(.*?)\\s+(\\d{1,2}|${ROMAN.keys.joinToString("|")})$", RegexOption.IGNORE_CASE).find(head)?.let { m ->
+        NUMBERED.find(head)?.let { m ->
             val n = m.groupValues[2].toIntOrNull() ?: ROMAN[m.groupValues[2].uppercase()] ?: return null
             if (m.groupValues[1].isBlank()) return null
             return SagaKey(norm(m.groupValues[1]), n)
@@ -142,11 +142,18 @@ object Recommendations {
     }
 
     internal fun norm(s: String): String =
-        Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
-            .replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
+        Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(MARKS, "")
+            .replace(NON_ALNUM, " ").replace(SPACES, " ").trim()
 
     private const val CAST_CONSIDERED = 5
     private val ROMAN = mapOf("II" to 2, "III" to 3, "IV" to 4, "V" to 5, "VI" to 6, "VII" to 7, "VIII" to 8, "IX" to 9)
+    private val BRACKETED = Regex("\\s*[\\[(].*?[\\])]")
+    private val COUNTRY = Regex("^[A-Z]{2,3}\\s*[|:\\-–]\\s*")
+    private val SUBTITLE = Regex("\\s[:\\-–]\\s|:\\s")
+    private val NUMBERED = Regex("^(.*?)\\s+(\\d{1,2}|${ROMAN.keys.joinToString("|")})$", RegexOption.IGNORE_CASE)
+    private val MARKS = Regex("\\p{M}+")
+    private val NON_ALNUM = Regex("[^a-z0-9 ]")
+    private val SPACES = Regex("\\s+")
     private val ORDINALS = linkedMapOf(
         "deuxieme" to 2, "seconde" to 2, "part two" to 2, "part 2" to 2, "partie 2" to 2,
         "troisieme" to 3, "part three" to 3, "part 3" to 3, "partie 3" to 3,

@@ -8,7 +8,6 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.text.Normalizer
 import java.util.Base64
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
@@ -105,7 +104,7 @@ class Parental(
         /** Détection d'une catégorie, d'un genre ou d'un nom de chaîne « adulte ». */
         fun isAdultLabel(text: String): Boolean {
             if (text.isBlank()) return false
-            val plain = Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+            val plain = com.aura.tv.model.TextFold.stripAccents(text)
             return ADULT.containsMatchIn(plain)
         }
     }

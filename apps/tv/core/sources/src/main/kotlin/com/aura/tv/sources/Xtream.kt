@@ -203,11 +203,13 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
             base.newBuilder().addPathSegment("xmltv.php")
                 .addQueryParameter("username", username).addQueryParameter("password", password).build()
 
+        private val EPISODE_PREFIX = Regex("""^[\s\-|.]*[Ss]\d{1,2}\s*[Ee]\d{1,3}[\s\-|.]*""")
+
         /** « Série - S01E02 - Titre » → « Titre ». */
         fun cleanEpisodeTitle(raw: String, seriesTitle: String): String {
             var t = raw.trim()
             if (t.startsWith(seriesTitle, ignoreCase = true)) t = t.drop(seriesTitle.length)
-            t = t.replace(Regex("""^[\s\-|.]*[Ss]\d{1,2}\s*[Ee]\d{1,3}[\s\-|.]*"""), "")
+            t = t.replace(EPISODE_PREFIX, "")
             return t.trim()
         }
     }
