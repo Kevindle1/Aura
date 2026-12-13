@@ -31,6 +31,8 @@ class AppContainer(
     val parental: Parental? = null,
     /** Catégories / pays masqués et chaînes favorites. `null` = désactivé (tests). */
     val catalogPrefs: CatalogPrefs? = null,
+    /** Profils du foyer (« Qui regarde ? »). `null` = un seul utilisateur (tests). */
+    val household: com.aura.tv.sources.Household? = null,
 )
 
 class AuraApplication : Application(), SingletonImageLoader.Factory {

@@ -68,6 +68,7 @@ import java.util.Locale
 /** Rubriques des Réglages, dans l'ordre du menu. */
 enum class SettingsSection(val label: String, val title: String, val description: String) {
     SOURCES("Sources", "Sources", "Vos chaînes, films et séries viennent de vos propres sources. AURA ne fournit ni n'héberge aucun contenu."),
+    PROFILES("Profils", "Profils", "Chaque personne du foyer a sa progression et sa liste. « Qui regarde ? » s'affiche au lancement."),
     CATALOG("Catalogue", "Catalogue", "Ce qui apparaît dans AURA et comment les chaînes sont numérotées."),
     PARENTAL("Contrôle parental", "Contrôle parental", "Les contenus adultes sont masqués tant qu'aucun code n'est saisi."),
     SOUND("Ouverture et son", "Ouverture et son", "L'animation et le son joués au lancement d'AURA."),
@@ -77,6 +78,7 @@ enum class SettingsSection(val label: String, val title: String, val description
 
     val icon: ImageVector get() = when (this) {
         SOURCES -> AuraIcons.Layers
+        PROFILES -> AuraIcons.Person
         CATALOG -> AuraIcons.Grid
         PARENTAL -> AuraIcons.Lock
         SOUND -> AuraIcons.Audio
@@ -96,16 +98,18 @@ fun SettingsScreen(navigator: AuraNavigator) {
     val sources by (manager?.sources ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList<SourceState>()) }).collectAsState()
     val entry = rememberEntryFocus("settings", LocalAllowFocusGrab.current)
     var section by rememberSaveable { mutableStateOf(SettingsSection.SOURCES) }
-    val sections = SettingsSection.entries.filter { it != SettingsSection.PARENTAL || container.parental != null }
+    val sections = SettingsSection.entries.filter { (it != SettingsSection.PARENTAL || container.parental != null) && (it != SettingsSection.PROFILES || container.household != null) }
     val context = LocalContext.current
     val introPrefs = remember { IntroPrefs(context) }
     var introSound by remember { mutableStateOf(introPrefs.sound) }
     var introEnabled by remember { mutableStateOf(introPrefs.enabled) }
     val hasPin = container.parental?.hasPin?.collectAsState()?.value ?: false
     val unlocked = container.parental?.unlocked?.collectAsState()?.value ?: false
+    val profileState = container.household?.store?.state?.collectAsState()?.value
 
     fun subtitle(s: SettingsSection): String = when (s) {
         SettingsSection.SOURCES -> when (sources.size) { 0 -> "Aucune source"; 1 -> "1 source"; else -> "${sources.size} sources" }
+        SettingsSection.PROFILES -> profileState?.let { "${it.profiles.size} profil${if (it.profiles.size > 1) "s" else ""} · ${it.active.name}" } ?: ""
         SettingsSection.CATALOG -> "Catégories, numérotation"
         SettingsSection.PARENTAL -> when { unlocked -> "Déverrouillé"; hasPin -> "Code actif"; else -> "Aucun code" }
         SettingsSection.SOUND -> if (introEnabled) "Son : ${introSound.label}" else "Animation désactivée"
@@ -149,6 +153,11 @@ fun SettingsScreen(navigator: AuraNavigator) {
             }
             when (section) {
                 SettingsSection.SOURCES -> sourcesSection(sources, entry, navigator, onSync = { manager?.syncInBackground(it) })
+                SettingsSection.PROFILES -> container.household?.let { household ->
+                    item(key = "profiles") {
+                        ProfilesSection(household, buttonModifier = { key -> with(entry) { Modifier.remembered("profiles:$key") } })
+                    }
+                }
                 SettingsSection.CATALOG -> item(key = "catalog") {
                     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         SettingsCard("Catégories et pays", "Masquez des pays ou des catégories entières pour garder un catalogue lisible.") {
@@ -281,7 +290,7 @@ private fun SettingsNavItem(section: SettingsSection, subtitle: String, selected
     val shape = RoundedCornerShape(14.dp)
     Surface(
         onClick = onSelect,
-        modifier = modifier.fillMaxWidth().height(60.dp)
+        modifier = modifier.fillMaxWidth().height(54.dp)
             .onFocusChanged { if (it.isFocused) onSelect() }
             .testTag("settingsNav_${section.name}"),
         shape = ClickableSurfaceDefaults.shape(shape),

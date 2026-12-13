@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -68,13 +69,15 @@ class AuraNavigator(
     /** Réglages : ajout d'une source (choix du type puis formulaire). */
     val openAddSource: () -> Unit = {},
     val openCategories: () -> Unit = {},
+    /** « Qui regarde ? » (avatar de la barre du haut). */
+    val switchProfile: () -> Unit = {},
 )
 
 /**
  * @param showIntro ouverture animée (lancement à froid seulement ; désactivée dans les tests).
  */
 @Composable
-fun AuraApp(container: AppContainer, showIntro: Boolean = false) {
+fun AuraApp(container: AppContainer, showIntro: Boolean = false, askProfile: Boolean = showIntro) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val introPrefs = androidx.compose.runtime.remember { com.aura.tv.ui.intro.IntroPrefs(context) }
     var intro by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(showIntro && introPrefs.enabled) }
@@ -82,6 +85,20 @@ fun AuraApp(container: AppContainer, showIntro: Boolean = false) {
         com.aura.tv.ui.intro.IntroScreen(introPrefs.sound, onFinished = { intro = false })
         return
     }
+    val household = container.household
+    var picking by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(askProfile && household != null) }
+    // Ouvert depuis l'avatar : Retour revient à l'app. Au lancement : on choisit d'abord un profil.
+    var canGoBack by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (picking && household != null) {
+        com.aura.tv.ui.profiles.ProfilePickerScreen(household, onChosen = { picking = false }, onBack = if (canGoBack) ({ picking = false }) else null)
+        return
+    }
+    val activeProfile = household?.store?.state?.collectAsState()?.value?.activeId
+    androidx.compose.runtime.key(activeProfile) { AppContent(container) { canGoBack = true; picking = true } }
+}
+
+@Composable
+private fun AppContent(container: AppContainer, onSwitchProfile: () -> Unit) {
     val nav = rememberNavController()
     val navigator = AuraNavigator(
         openMovie = { nav.navigate(Routes.movie(it)) },
@@ -92,6 +109,7 @@ fun AuraApp(container: AppContainer, showIntro: Boolean = false) {
         openGuide = { nav.navigate(Routes.guide(it)) },
         openAddSource = { nav.navigate(Routes.ADD_SOURCE) },
         openCategories = { nav.navigate(Routes.CATEGORIES) },
+        switchProfile = onSwitchProfile,
     )
     val fade = tween<Float>(AuraMotion.StandardMillis)
     // Horloge partagée (EPG, progression du direct) rafraîchie toutes les 30 s.

@@ -54,6 +54,7 @@ fun TvSearchField(
     tag: String,
     modifier: Modifier = Modifier,
     width: Dp = 420.dp,
+    icon: androidx.compose.ui.graphics.vector.ImageVector = AuraIcons.Search,
 ) {
     var editing by remember { mutableStateOf(false) }
     var inputFocused by remember { mutableStateOf(false) }
@@ -74,7 +75,7 @@ fun TvSearchField(
                 .padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(AuraIcons.Search, contentDescription = null, tint = AuraColors.OnSurface, modifier = Modifier.size(22.dp))
+            Icon(icon, contentDescription = null, tint = AuraColors.OnSurface, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(12.dp))
             BasicTextField(
                 value = query,
@@ -108,7 +109,7 @@ fun TvSearchField(
             ),
         ) {
             Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(AuraIcons.Search, contentDescription = null, tint = LocalContentColor.current, modifier = Modifier.size(22.dp))
+                Icon(icon, contentDescription = null, tint = LocalContentColor.current, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(12.dp))
                 Box(Modifier.weight(1f)) {
                     Text(

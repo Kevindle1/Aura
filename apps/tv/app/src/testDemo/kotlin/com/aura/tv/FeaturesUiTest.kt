@@ -50,6 +50,7 @@ import com.aura.tv.ui.shell.ShellScreen
 import com.aura.tv.ui.shell.ShellTab
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -209,6 +210,67 @@ class FeaturesUiTest {
         compose.onNodeWithTag("settingsNav_SOURCES").requestFocus()
         compose.waitForIdle()
         shot("42_settings_sources")
+    }
+
+    @Test fun whoIsWatchingCreatesAndSwitchesProfiles() {
+        val container = testContainer()
+        val household = container.household!!
+        var chosen = 0
+        show(container) { com.aura.tv.ui.profiles.ProfilePickerScreen(household, onChosen = { chosen++ }) }
+        compose.onNodeWithText("Qui regarde ?").assertIsDisplayed()
+        compose.onNodeWithTag("profile_p1").assertIsFocused()
+        // Le premier profil reprend « Ma liste » de démonstration.
+        val demoList = runBlocking { container.favorites.observe().first() }
+        assertTrue(demoList.isNotEmpty())
+
+        compose.onNodeWithTag("profileAdd").requestFocus()
+        compose.onNodeWithTag("profileAdd").performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("profileName").performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("profileNameInput").performTextInput("Léa")
+        compose.onNodeWithTag("profileCreate").requestFocus()
+        compose.waitForIdle()
+        shot("43_profile_new")
+        compose.onNodeWithTag("profileCreate").performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        assertEquals(1, chosen)
+        assertEquals("Léa", household.store.active.name)
+        // Nouveau profil : liste vide, celle de « Moi » est intacte.
+        assertTrue(runBlocking { container.favorites.observe().first() }.isEmpty())
+        household.store.add("Sam")
+        household.store.select("p1")
+        compose.waitForIdle()
+        assertEquals(demoList, runBlocking { container.favorites.observe().first() })
+        compose.onNodeWithTag("profile_p1").requestFocus()
+        compose.waitForIdle()
+        shot("44_who_is_watching")
+    }
+
+    @Test fun settingsManagesProfiles() {
+        val container = testContainer()
+        val household = container.household!!
+        household.store.add("Léa")
+        show(container) { ShellScreen(nav.navigator, initialTab = ShellTab.SETTINGS) }
+        compose.onNodeWithTag("profileAvatar").assertIsDisplayed()
+        compose.onNodeWithTag("settingsNav_PROFILES").requestFocus()
+        compose.waitForIdle()
+        compose.onNodeWithTag("settingsTitle").assertTextContains("Profils")
+        val lea = household.store.state.value.profiles.last()
+        compose.onNodeWithTag("renameProfile_${lea.id}").requestFocus()
+        compose.waitForIdle()
+        shot("45_settings_profiles")
+        compose.onNodeWithTag("deleteProfile_${lea.id}").requestFocus()
+        compose.onNodeWithTag("deleteProfile_${lea.id}").performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        // Suppression confirmée seulement au second appui.
+        assertEquals(2, household.store.state.value.profiles.size)
+        compose.onNodeWithTag("deleteProfileOk_${lea.id}").requestFocus()
+        compose.onNodeWithTag("deleteProfileOk_${lea.id}").performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        assertEquals(1, household.store.state.value.profiles.size)
+        // Le dernier profil ne se supprime pas.
+        assertEquals(0, compose.onAllNodes(hasTestTag("deleteProfile_p1")).fetchSemanticsNodes().size)
     }
 
     @Test fun introPlaysThenOpensTheApp() {

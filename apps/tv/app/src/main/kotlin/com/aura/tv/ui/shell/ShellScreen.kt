@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -92,6 +93,7 @@ fun ShellScreen(navigator: AuraNavigator, initialTab: ShellTab = ShellTab.HOME) 
             ),
         )
         TopBar(
+            onProfile = navigator.switchProfile,
             selected = tab,
             onSelect = { selected = it.ordinal },
             tabFocus = tabFocus,
@@ -101,7 +103,7 @@ fun ShellScreen(navigator: AuraNavigator, initialTab: ShellTab = ShellTab.HOME) 
 }
 
 @Composable
-private fun TopBar(selected: ShellTab, onSelect: (ShellTab) -> Unit, tabFocus: FocusRequester, modifier: Modifier = Modifier) {
+private fun TopBar(onProfile: () -> Unit, selected: ShellTab, onSelect: (ShellTab) -> Unit, tabFocus: FocusRequester, modifier: Modifier = Modifier) {
     val isDemo = LocalAppContainer.current.catalog.isDemo
     Row(
         modifier
@@ -152,11 +154,26 @@ private fun TopBar(selected: ShellTab, onSelect: (ShellTab) -> Unit, tabFocus: F
             }
         }
         Spacer(Modifier.weight(1f))
-        Box(
-            Modifier.size(30.dp).clip(CircleShape).background(AuraColors.Accent),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("P", style = AuraTheme.type.label, color = AuraColors.OnSurface)
+        val household = LocalAppContainer.current.household
+        if (household != null) {
+            val state by household.store.state.collectAsState()
+            androidx.tv.material3.Surface(
+                onClick = onProfile,
+                modifier = Modifier.testTag("profileAvatar"),
+                shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)),
+                colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    contentColor = AuraColors.OnSurfaceMuted,
+                    focusedContainerColor = AuraColors.OnSurface,
+                    focusedContentColor = AuraColors.Background,
+                ),
+            ) {
+                Row(Modifier.padding(start = 6.dp, end = 14.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.aura.tv.ui.profiles.ProfileAvatar(state.active, 34.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(state.active.name, style = AuraTheme.type.label, color = androidx.tv.material3.LocalContentColor.current, maxLines = 1)
+                }
+            }
         }
     }
 }
