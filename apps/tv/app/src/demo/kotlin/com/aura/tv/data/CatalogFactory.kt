@@ -5,6 +5,7 @@ import com.aura.tv.AppContainer
 import com.aura.tv.model.ChannelPlan
 import com.aura.tv.sources.FileFavoritesRepository
 import com.aura.tv.sources.FileProgressRepository
+import com.aura.tv.sources.CatalogPrefs
 import com.aura.tv.sources.Parental
 import com.aura.tv.sources.SourcesCatalog
 import com.aura.tv.sources.Vault
@@ -41,7 +42,8 @@ object CatalogFactory {
         val plan = ChannelPlan.free()
         val sources = if (vault != null) createSourceManager(context, vault, clock) else createSourceManager(context, clock = clock)
         val parental = Parental(File(dir, "parental.json"), clock)
-        val catalog = SourcesCatalog(sources, progress, favorites, plan, fallback = DemoCatalog(progress, favorites, clock), parental = parental)
-        return AppContainer(catalog, progress, favorites, sources, plan, parental)
+        val prefs = CatalogPrefs(File(dir, "catalog_prefs.json"))
+        val catalog = SourcesCatalog(sources, progress, favorites, plan, fallback = DemoCatalog(progress, favorites, clock), parental = parental, prefs = prefs)
+        return AppContainer(catalog, progress, favorites, sources, plan, parental, prefs)
     }
 }

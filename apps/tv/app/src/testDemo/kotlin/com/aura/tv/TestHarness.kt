@@ -1,5 +1,7 @@
 package com.aura.tv
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.test.core.app.ApplicationProvider
@@ -51,7 +53,11 @@ fun AuraTestHarness(container: AppContainer, content: @Composable () -> Unit) {
             LocalAppContainer provides container,
             LocalSynchronousImages provides true,
             LocalNow provides FIXED_NOW,
-            content = content,
-        )
+        ) {
+            // Même fond que la navigation de l'app : les captures montrent ce que voit l'utilisateur.
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.fillMaxSize().background(com.aura.tv.designsystem.AuraColors.Background),
+            ) { content() }
+        }
     }
 }

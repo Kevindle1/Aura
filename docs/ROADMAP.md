@@ -54,5 +54,12 @@ L'étape 1a (maquettes HTML) a été sautée à votre demande : la DA est évalu
 | Gros catalogues : lecture JSON / M3U en flux, Jellyfin paginé, cache chiffré par blocs, recherche indexée | Testée | `ScaleAndResumeTest` : 100 000 films + 20 000 chaînes + 10 000 séries sous 256 Mo (ajout ≈ 2,3 s, relecture ≈ 0,7 s, recherche ≈ 0,4 s sur la machine de build) ; **à mesurer sur la Philips** |
 | Contrôle parental : contenus adultes masqués par défaut, code à 4 chiffres (PBKDF2), blocage 30 s après 5 erreurs | Testée | `ParentalTest`, `ParentalUiTest`, captures 25–27 ; détection par catégories/drapeaux, **non exhaustive** |
 | Build de production : version 0.2.0, signature par clé externe (variables d'environnement ou `keystore.properties` hors Git), règles R8 kotlinx-serialization | Implémentée | APK release construit et signé avec une clé de test, sérialiseurs vérifiés dans le dex ; **APK minifié non lancé sur un appareil** (pas d'émulateur ici) |
+| Catégories et pays masquables (Réglages › Catégories), « Tout afficher » | Testée | `CatalogFilterTest` (dont relecture après redémarrage), `FeaturesUiTest`, capture 28 |
+| Films en double regroupés (Standard / VOSTFR / 4K) avec choix de version sur la fiche | Testée | `CatalogFilterTest`, capture 29 ; détection par libellés du titre, **non exhaustive** |
+| Chaînes favorites (appui long sur OK), filtre « Favoris », favoris en tête de l'accueil | Testée | `CatalogFilterTest`, capture 30 ; appui long **non vérifié sur la télécommande Philips** |
+| Lecteur : liste des chaînes (◀ pendant le direct), épisode suivant automatique, reconnexion auto, langues préférées, pause en veille | Implémentée | Captures 31–32 ; **comportement réel du flux non vérifié** |
+| Synchro automatique (> 12 h, au démarrage et au retour), progression d'import affichée, squelettes de chargement | Testée | `SourcesUiTest`, tests `core:sources` |
+| Mise à jour de l'app depuis Réglages (HTTPS + SHA-256 + même clé de signature) | Testée | `AppUpdaterTest` (APK falsifié refusé, HTTP refusé), capture 33 ; **installation réelle non vérifiée** ; adresse de publication **à choisir** |
+| Passe design (voile de la barre d'onglets, fonds ambiants, affiches de repli teintées, état vide avec action) | Implémentée | Captures 01–33 relues |
 | Portails Stalker / MAG | Exclue | ADR 015 |
 | Tout ce qui précède sur la Philips | **Prévue** | Installation adb à faire |

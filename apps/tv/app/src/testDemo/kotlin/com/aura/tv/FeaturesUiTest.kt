@@ -1,0 +1,217 @@
+package com.aura.tv
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.aura.tv.designsystem.AuraColors
+import com.aura.tv.designsystem.AuraTvMetrics
+import com.aura.tv.designsystem.components.AuraImage
+import com.aura.tv.model.Episode
+import com.aura.tv.model.ImageRef
+import com.aura.tv.model.MediaId
+import com.aura.tv.sources.AppUpdater
+import com.aura.tv.sources.SourceDraft
+import com.aura.tv.sources.SourceType
+import com.aura.tv.ui.detail.MovieDetailScreen
+import com.aura.tv.ui.player.ChannelListOverlay
+import com.aura.tv.ui.player.NextEpisodeCard
+import com.aura.tv.ui.settings.CategoriesScreen
+import com.aura.tv.ui.settings.UpdateSection
+import com.aura.tv.ui.shell.ShellScreen
+import com.aura.tv.ui.shell.ShellTab
+import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Organisation du catalogue (pays, catégories, versions, chaînes favorites), lecteur (liste des
+ * chaînes, épisode suivant) et mise à jour depuis Réglages. Captures 28 à 33.
+ */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = TV_QUALIFIERS)
+class FeaturesUiTest {
+    @get:Rule val compose = createComposeRule()
+    private val nav = RecordingNavigator()
+    private lateinit var server: MockWebServer
+
+    @Before fun startServer() {
+        server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.url.encodedPath) {
+                "/list.m3u" -> MockResponse.Builder().code(200).body(playlist()).build()
+                "/guide.xml" -> MockResponse.Builder().code(200).body(SourcesUiTest.GUIDE).build()
+                "/update.json" -> MockResponse.Builder().code(200).body(
+                    """{"versionCode":99,"versionName":"0.3.0","apkUrl":"${server.url("/aura.apk")}","sha256":"${"a".repeat(64)}","size":3100000,
+                       "notes":"Catégories et pays masquables · versions 4K / VOSTFR regroupées · épisode suivant automatique · liste des chaînes pendant le direct."}""",
+                ).build()
+                else -> MockResponse.Builder().code(404).build()
+            }
+        }
+        server.start()
+    }
+
+    @After fun stopServer() = server.close()
+
+    private fun playlist() = """
+        #EXTM3U url-tvg="${server.url("/guide.xml")}"
+        #EXTINF:-1 tvg-id="TF1.fr" group-title="FR | GÉNÉRALISTES",TF1 HD
+        ${server.url("/live/1.ts")}
+        #EXTINF:-1 tvg-id="F2" group-title="FR | GÉNÉRALISTES",France 2
+        ${server.url("/live/2.ts")}
+        #EXTINF:-1 group-title="FR | SPORTS",beIN Sports 1
+        ${server.url("/live/3.ts")}
+        #EXTINF:-1 group-title="AR | NEWS",Al Jazeera
+        ${server.url("/live/4.ts")}
+        #EXTINF:-1 group-title="AR | MBC",MBC 1
+        ${server.url("/live/5.ts")}
+        #EXTINF:-1 group-title="DE | NACHRICHTEN",Das Erste
+        ${server.url("/live/6.ts")}
+        #EXTINF:-1 group-title="FR | FILMS",Dune (2021)
+        ${server.url("/movie/1.mkv")}
+        #EXTINF:-1 group-title="FR | FILMS 4K",Dune 4K (2021)
+        ${server.url("/movie/2.mkv")}
+        #EXTINF:-1 group-title="FR | VOSTFR",Dune [VOSTFR] (2021)
+        ${server.url("/movie/3.mkv")}
+        #EXTINF:-1 group-title="AR | AFLAM",Le Caire (2019)
+        ${server.url("/movie/4.mkv")}
+    """.trimIndent()
+
+    private var screen by mutableStateOf<(@Composable () -> Unit)?>(null)
+
+    private fun show(container: AppContainer, content: @Composable () -> Unit) {
+        if (screen == null) {
+            screen = content
+            compose.setContent { AuraTestHarness(container) { screen?.let { s -> androidx.compose.runtime.key(s) { s() } } } }
+        } else screen = content
+        compose.mainClock.advanceTimeBy(200)
+        compose.waitForIdle()
+    }
+
+    private fun press(tag: String) {
+        compose.onNodeWithTag(tag).requestFocus()
+        compose.waitForIdle()
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+    }
+
+    private fun shot(name: String) = compose.onRoot().captureRoboImage("screenshots/$name.png")
+
+    private fun containerWithSource(): AppContainer {
+        val container = testContainer()
+        runBlocking { container.sources!!.add(SourceDraft(SourceType.M3U, "Salon", server.url("/list.m3u").toString())) }
+        return container
+    }
+
+    @Test fun hideCountriesAndCategories() {
+        val container = containerWithSource()
+        val names = { runBlocking { container.catalog.channels() }.map { it.name } }
+        assertEquals(6, names().size)
+        show(container) { CategoriesScreen() }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("prefix_AR")).fetchSemanticsNodes().isNotEmpty() }
+        press("prefix_AR")
+        press("prefix_DE")
+        compose.waitForIdle()
+        assertEquals(listOf("TF1", "France 2", "beIN SPORTS 1"), names().map { if (it.startsWith("beIN", true)) it.uppercase().replace("BEIN", "beIN") else it })
+        compose.onNodeWithTag("group_AR | NEWS").assertTextContains("Masquée", substring = true)
+        shot("28_categories")
+        press("showAll")
+        assertEquals(6, names().size)
+    }
+
+    @Test fun duplicateMoviesShowOneSheetWithVersions() {
+        val container = containerWithSource()
+        val dune = runBlocking { container.catalog.movies() }.single { it.title == "Dune" }
+        assertEquals(listOf("Standard", "VOSTFR", "4K"), dune.versions.map { it.label })
+        show(container) { MovieDetailScreen(dune.id, nav.navigator) }
+        compose.onNodeWithTag("versionButton").assertTextContains("Standard", substring = true)
+        press("versionButton")
+        press("versionButton")
+        compose.onNodeWithTag("versionButton").assertTextContains("4K", substring = true)
+        shot("29_movie_versions")
+        press("primaryAction")
+        assertEquals("play:${dune.versions[2].id.value}:false", nav.events.last())
+    }
+
+    @Test fun favoriteChannelsInLive() {
+        val container = containerWithSource()
+        val channels = runBlocking { container.catalog.channels() }
+        container.catalogPrefs!!.toggleFavoriteChannel(channels.first { it.name == "France 2" }.id.value)
+        container.catalogPrefs!!.toggleFavoriteChannel(channels.first { it.number == 1 }.id.value)
+        show(container) { ShellScreen(nav.navigator, initialTab = ShellTab.LIVE) }
+        compose.onNodeWithTag("fav_1", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("favoritesChip").assertTextContains("2", substring = true)
+        press("favoritesChip")
+        compose.onNodeWithTag("channel_2").assertIsDisplayed()
+        shot("30_live_favorites")
+    }
+
+    @Test fun playerOverlays() {
+        val container = containerWithSource()
+        val channels = runBlocking { container.catalog.channels() }
+        show(container) {
+            Box(Modifier.fillMaxSize().background(AuraColors.Background)) {
+                AuraImage(ImageRef.Resource(R.drawable.demo_backdrop_bbb), null, Modifier.fillMaxSize())
+                ChannelListOverlay(channels, channels[1].id, onTune = {}, modifier = Modifier.align(Alignment.CenterStart))
+            }
+        }
+        compose.onNodeWithTag("miniChannel_2").assertIsDisplayed()
+        shot("31_player_channel_list")
+
+        val next = Episode(MediaId("demo:series:caminandes:s1e3"), MediaId("demo:series:caminandes"), 1, 3, "Llamigos", "", 3, ImageRef.Resource(R.drawable.demo_backdrop_bbb))
+        show(container) {
+            Box(Modifier.fillMaxSize().background(AuraColors.Background)) {
+                AuraImage(ImageRef.Resource(R.drawable.demo_backdrop_bbb), null, Modifier.fillMaxSize())
+                NextEpisodeCard(next, "Caminandes", 8, onPlayNow = {}, onCancel = {},
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 120.dp))
+            }
+        }
+        compose.onNodeWithTag("nextCountdown").assertTextContains("8 S", substring = true)
+        shot("32_player_next_episode")
+    }
+
+    @Test fun updateAvailableInSettings() {
+        val container = testContainer()
+        show(container) {
+            Box(Modifier.fillMaxSize().background(AuraColors.Background).padding(horizontal = AuraTvMetrics.SafeHorizontal, vertical = 40.dp)) {
+                UpdateSection(buttonModifier = { Modifier }, manifestUrl = server.url("/update.json").toString(), updater = AppUpdater(requireHttps = false))
+            }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("disponible", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("updateInstall").assertIsDisplayed()
+        shot("33_update_available")
+    }
+}

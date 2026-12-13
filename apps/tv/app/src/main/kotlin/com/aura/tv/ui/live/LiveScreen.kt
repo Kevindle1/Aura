@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
@@ -50,6 +51,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Icon
+import com.aura.tv.designsystem.AuraIcons
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
@@ -75,10 +78,11 @@ import com.aura.tv.ui.shell.TopBarHeight
 @Composable
 fun LiveScreen(navigator: AuraNavigator) {
     val catalog = LocalAppContainer.current.catalog
-    val channels by produceState<List<Channel>?>(null) { value = catalog.channels() }
-    val loaded = channels ?: return
+    val version = com.aura.tv.ui.common.rememberCatalogVersion()
+    val channels by produceState<List<Channel>?>(null, version) { value = catalog.channels() }
+    val loaded = channels ?: run { com.aura.tv.ui.common.ChannelListSkeleton(); return }
     if (loaded.isEmpty()) {
-        EmptyState("Télévision en direct", "Vos chaînes et le guide des programmes apparaîtront ici une fois une source ajoutée dans Réglages.")
+        if (!com.aura.tv.ui.common.ImportingState()) EmptyState("Télévision en direct", "Vos chaînes et le guide des programmes apparaîtront ici une fois une source ajoutée dans Réglages.")
         return
     }
     LiveContent(loaded, navigator)
@@ -87,8 +91,16 @@ fun LiveScreen(navigator: AuraNavigator) {
 @Composable
 fun LiveContent(channels: List<Channel>, navigator: AuraNavigator) {
     val plan = LocalAppContainer.current.channelPlan
-    val sorted = remember(channels) { channels.sortedBy { it.number } }
-    var selected by remember { mutableStateOf(sorted.first()) }
+    val prefs = LocalAppContainer.current.catalogPrefs
+    val favoriteIds = (prefs?.state?.collectAsState()?.value?.favoriteChannels).orEmpty()
+    var favoritesOnly by remember { mutableStateOf(false) }
+    val all = remember(channels) { channels.sortedBy { it.number } }
+    // Mode « Favoris » : uniquement les chaînes favorites, dans l'ordre où elles ont été ajoutées.
+    val sorted = remember(all, favoritesOnly, favoriteIds) {
+        if (!favoritesOnly) all
+        else favoriteIds.mapNotNull { id -> all.firstOrNull { it.id.value == id } }.ifEmpty { all }
+    }
+    var selected by remember { mutableStateOf(all.first()) }
     val entry = rememberEntryFocus("live", LocalAllowFocusGrab.current)
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -140,12 +152,25 @@ fun LiveContent(channels: List<Channel>, navigator: AuraNavigator) {
                         modifier = Modifier.testTag("openGuide"),
                     )
                 }
-                items(universes, key = { it.first }) { (label, first) ->
-                    AuraChip(
-                        text = "${universeStarts[label] ?: first.number}  $label",
-                        selected = selected.category == label,
-                        onClick = { jumpTo(first) },
-                    )
+                if (prefs != null) {
+                    item(key = "favorites") {
+                        AuraChip(
+                            text = if (favoriteIds.isEmpty()) "Favoris" else "Favoris  ${favoriteIds.size}",
+                            selected = favoritesOnly,
+                            dot = AuraColors.AccentBright,
+                            onClick = { if (favoriteIds.isNotEmpty() || favoritesOnly) favoritesOnly = !favoritesOnly },
+                            modifier = Modifier.testTag("favoritesChip"),
+                        )
+                    }
+                }
+                if (!favoritesOnly) {
+                    items(universes, key = { it.first }) { (label, first) ->
+                        AuraChip(
+                            text = "${universeStarts[label] ?: first.number}  $label",
+                            selected = selected.category == label,
+                            onClick = { jumpTo(first) },
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -167,7 +192,9 @@ fun LiveContent(channels: List<Channel>, navigator: AuraNavigator) {
                         }
                         ChannelRow(
                             channel = channel,
+                            favorite = channel.id.value in favoriteIds,
                             onClick = { navigator.play(channel.id, false) },
+                            onLongClick = prefs?.let { p -> { p.toggleFavoriteChannel(channel.id.value) } },
                             modifier = with(entry) {
                                 (if (channel == sorted.first()) Modifier.focusRequester(entry.default) else Modifier)
                                     .focusRequester(requester)
@@ -178,7 +205,7 @@ fun LiveContent(channels: List<Channel>, navigator: AuraNavigator) {
                         )
                     }
                 }
-                ProgramPanel(selected, Modifier.weight(1f).padding(start = 24.dp, end = AuraTvMetrics.SafeHorizontal, top = 4.dp))
+                ProgramPanel(selected, favorite = selected.id.value in favoriteIds, canFavorite = prefs != null, modifier = Modifier.weight(1f).padding(start = 24.dp, end = AuraTvMetrics.SafeHorizontal, top = 4.dp))
             }
         }
         NumberEntryOverlay(
@@ -209,11 +236,18 @@ private fun ChannelLogo(channel: Channel, size: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-private fun ChannelRow(channel: Channel, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ChannelRow(
+    channel: Channel,
+    favorite: Boolean,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     val now = LocalNow.current
     val program = channel.currentProgram(now)
     Surface(
         onClick = onClick,
+        onLongClick = onLongClick,
         modifier = modifier.fillMaxWidth().height(64.dp),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
@@ -236,7 +270,16 @@ private fun ChannelRow(channel: Channel, onClick: () -> Unit, modifier: Modifier
             ChannelLogo(channel, 40.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                SingleLineText(channel.name, AuraTheme.type.label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = LocalContentColor.current)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SingleLineText(
+                        channel.name, AuraTheme.type.label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                        color = LocalContentColor.current, modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (favorite) {
+                        Spacer(Modifier.width(8.dp))
+                        Icon(AuraIcons.Star, contentDescription = "Favorite", tint = LocalContentColor.current, modifier = Modifier.size(16.dp).testTag("fav_${channel.number}"))
+                    }
+                }
                 SingleLineText(program?.title ?: "Programme indisponible", AuraTheme.type.label, color = LocalContentColor.current.copy(alpha = 0.7f))
                 if (program != null) {
                     Spacer(Modifier.height(5.dp))
@@ -248,7 +291,7 @@ private fun ChannelRow(channel: Channel, onClick: () -> Unit, modifier: Modifier
 }
 
 @Composable
-private fun ProgramPanel(channel: Channel, modifier: Modifier = Modifier) {
+private fun ProgramPanel(channel: Channel, favorite: Boolean, canFavorite: Boolean, modifier: Modifier = Modifier) {
     val now = LocalNow.current
     val current = channel.currentProgram(now)
     val next = channel.nextProgram(now)
@@ -259,6 +302,18 @@ private fun ProgramPanel(channel: Channel, modifier: Modifier = Modifier) {
                 Modifier.align(Alignment.TopStart).padding(12.dp).clip(RoundedCornerShape(4.dp))
                     .background(AuraColors.Scrim.copy(alpha = 0.7f)).padding(horizontal = 8.dp, vertical = 3.dp),
             ) { Text("EN DIRECT", style = AuraTheme.type.overline, color = AuraColors.OnSurface) }
+            if (canFavorite) {
+                Box(
+                    Modifier.align(Alignment.BottomStart).padding(12.dp).clip(RoundedCornerShape(4.dp))
+                        .background(AuraColors.Scrim.copy(alpha = 0.7f)).padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        if (favorite) "Appui long sur OK : retirer des favoris" else "Appui long sur OK : ajouter aux favoris",
+                        style = AuraTheme.type.label, color = AuraColors.OnSurface.copy(alpha = 0.9f),
+                        modifier = Modifier.testTag("favoriteHint"),
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(18.dp))
         if (current != null) {
@@ -276,5 +331,6 @@ private fun ProgramPanel(channel: Channel, modifier: Modifier = Modifier) {
                 Text("${localTime(next.startMillis)}  ${next.title}", style = AuraTheme.type.label, color = AuraColors.OnSurface.copy(alpha = 0.85f), maxLines = 1)
             }
         }
+
     }
 }

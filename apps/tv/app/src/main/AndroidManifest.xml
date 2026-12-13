@@ -6,6 +6,8 @@
     <!-- Application conçue pour la télévision : pas d'écran tactile requis. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="true" />
+    <!-- Mises à jour d'AURA depuis Réglages (confirmation de l'utilisateur par Android). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:largeHeap="true"
@@ -29,5 +31,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <receiver android:name=".update.InstallResultReceiver" android:exported="false" />
     </application>
 </manifest>

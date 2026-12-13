@@ -53,15 +53,16 @@ private const val ALL = "Tout"
 @Composable
 fun BrowseScreen(kind: BrowseKind, navigator: AuraNavigator) {
     val catalog = LocalAppContainer.current.catalog
-    val items by produceState<List<MediaItem>?>(null, kind) {
+    val version = com.aura.tv.ui.common.rememberCatalogVersion()
+    val items by produceState<List<MediaItem>?>(null, kind, version) {
         value = when (kind) {
             BrowseKind.MOVIES -> catalog.movies()
             BrowseKind.SERIES -> catalog.series()
         }
     }
-    val loaded = items ?: return
+    val loaded = items ?: run { com.aura.tv.ui.common.PosterGridSkeleton(); return }
     if (loaded.isEmpty()) {
-        EmptyState(kind.title, kind.emptyMessage)
+        if (!com.aura.tv.ui.common.ImportingState()) EmptyState(kind.title, kind.emptyMessage)
         return
     }
     BrowseGrid(kind, loaded, navigator)

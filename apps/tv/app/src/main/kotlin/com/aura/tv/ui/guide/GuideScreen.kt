@@ -102,10 +102,11 @@ private fun minutesToDp(millis: Long): Dp = (millis / GuideWindow.MINUTE.toFloat
 @Composable
 fun GuideScreen(initialChannel: MediaId?, navigator: AuraNavigator) {
     val catalog = LocalAppContainer.current.catalog
-    val channels by produceState<List<Channel>?>(null) { value = catalog.channels().sortedBy { it.number } }
-    val loaded = channels ?: return
+    val version = com.aura.tv.ui.common.rememberCatalogVersion()
+    val channels by produceState<List<Channel>?>(null, version) { value = catalog.channels().sortedBy { it.number } }
+    val loaded = channels ?: run { com.aura.tv.ui.common.ChannelListSkeleton(); return }
     if (loaded.isEmpty()) {
-        EmptyState("Guide des programmes", "Le guide apparaîtra ici une fois une source de chaînes ajoutée dans Réglages.")
+        if (!com.aura.tv.ui.common.ImportingState()) EmptyState("Guide des programmes", "Le guide apparaîtra ici une fois une source de chaînes ajoutée dans Réglages.")
         return
     }
     GuideContent(loaded, initialChannel, catalog.isDemo, navigator)

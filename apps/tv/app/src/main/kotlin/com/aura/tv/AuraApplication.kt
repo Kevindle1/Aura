@@ -11,6 +11,7 @@ import com.aura.tv.model.CatalogRepository
 import com.aura.tv.model.ChannelPlan
 import com.aura.tv.model.FavoritesRepository
 import com.aura.tv.model.ProgressRepository
+import com.aura.tv.sources.CatalogPrefs
 import com.aura.tv.sources.Parental
 import com.aura.tv.sources.SourceManager
 
@@ -28,6 +29,8 @@ class AppContainer(
     val channelPlan: ChannelPlan = ChannelPlan.free(),
     /** Contrôle parental (code PIN). `null` = désactivé (tests). */
     val parental: Parental? = null,
+    /** Catégories / pays masqués et chaînes favorites. `null` = désactivé (tests). */
+    val catalogPrefs: CatalogPrefs? = null,
 )
 
 class AuraApplication : Application(), SingletonImageLoader.Factory {

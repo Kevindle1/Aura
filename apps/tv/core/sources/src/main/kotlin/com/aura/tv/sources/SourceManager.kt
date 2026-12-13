@@ -34,6 +34,8 @@ data class SourceState(
     val snapshot: SourceSnapshot? = null,
     /** Message d'erreur affichable (français, sans URL ni identifiant). */
     val error: String? = null,
+    /** Avancement de la synchronisation en cours (« Films : 42 000 »). */
+    val progress: String? = null,
 ) {
     enum class Status { SYNCING, READY, ERROR }
 
@@ -112,10 +114,11 @@ class SourceManager(
      * Teste la connexion, lit le catalogue et enregistre la source. Lève [SourceException] avec un
      * message affichable ; rien n'est enregistré en cas d'échec.
      */
-    suspend fun add(draft: SourceDraft): SourceState {
+    suspend fun add(draft: SourceDraft, onProgress: (String) -> Unit = {}): SourceState = withContext(SyncProgress(onProgress)) {
         val connector = connectors[draft.type]
             ?: throw SourceException(SourceException.Kind.INVALID_INPUT, "Type de source non pris en charge.")
         val id = newId()
+        onProgress("Connexion au serveur…")
         val connected = connector.connect(id, draft, clock())
         val snapshot = connector.fetch(connected.config, connected.secrets, clock())
         val added = SourceState(connected.config, SourceState.Status.READY, snapshot)
@@ -128,24 +131,41 @@ class SourceManager(
                 saveConfigs()
             }
         }
-        return added
+        added
     }
 
     suspend fun sync(id: String) {
         val current = state.value.firstOrNull { it.config.id == id } ?: return
+        if (current.status == SourceState.Status.SYNCING) return
         val connector = connectors[current.config.type] ?: return
         val secret = secrets[id] ?: return
-        replace(id) { it.copy(status = SourceState.Status.SYNCING, error = null) }
+        replace(id) { it.copy(status = SourceState.Status.SYNCING, error = null, progress = null) }
         try {
-            val snapshot = connector.fetch(current.config, secret, clock())
+            val snapshot = withContext(SyncProgress { text -> replace(id) { it.copy(progress = text) } }) {
+                connector.fetch(current.config, secret, clock())
+            }
             withContext(Dispatchers.IO) { writeCache(id, snapshot) }
             episodeCache.keys.removeIf { it.startsWith("$id/") }
-            replace(id) { it.copy(status = SourceState.Status.READY, snapshot = snapshot, error = null) }
+            replace(id) { it.copy(status = SourceState.Status.READY, snapshot = snapshot, error = null, progress = null) }
         } catch (e: SourceException) {
-            replace(id) { it.copy(status = SourceState.Status.ERROR, error = e.message) }
+            replace(id) { it.copy(status = SourceState.Status.ERROR, error = e.message, progress = null) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            replace(id) { it.copy(status = SourceState.Status.READY, progress = null) }
+            throw e
         } catch (e: Exception) {
-            replace(id) { it.copy(status = SourceState.Status.ERROR, error = "Synchronisation impossible.") }
+            replace(id) { it.copy(status = SourceState.Status.ERROR, error = "Synchronisation impossible.", progress = null) }
         }
+    }
+
+    /**
+     * Resynchronise en arrière-plan les sources dont le catalogue a plus de [maxAgeMillis]
+     * (appelé au retour au premier plan : le guide reste à jour sans bouton « Synchroniser »).
+     */
+    fun refreshStale(maxAgeMillis: Long = 12 * 3_600_000L) {
+        if (!_loaded.value) return
+        state.value.filter { s ->
+            s.status != SourceState.Status.SYNCING && (s.snapshot == null || clock() - s.snapshot.fetchedAtMillis > maxAgeMillis)
+        }.forEach { syncInBackground(it.config.id) }
     }
 
     fun syncInBackground(id: String) {

@@ -22,15 +22,22 @@ android {
 
     // « demo » : catalogue de démonstration clairement identifié (développement uniquement).
     // « prod »  : aucun contenu fictif ; le catalogue viendra des sources de l'utilisateur (étape 3).
+    // Mises à jour : dossier public HTTPS contenant update.json (prod) / update-demo.json (demo) et l'APK,
+    // ex. https://github.com/<compte>/aura-releases/releases/latest/download — propriété « aura.updateBase ».
+    val updateBase = providers.gradleProperty("aura.updateBase").orNull.orEmpty().trimEnd('/')
+    fun updateUrl(file: String) = if (updateBase.isEmpty()) "\"\"" else "\"$updateBase/$file\""
+
     flavorDimensions += "content"
     productFlavors {
         create("demo") {
             dimension = "content"
             applicationIdSuffix = ".demo"
             versionNameSuffix = "-demo"
+            buildConfigField("String", "UPDATE_MANIFEST_URL", updateUrl("update-demo.json"))
         }
         create("prod") {
             dimension = "content"
+            buildConfigField("String", "UPDATE_MANIFEST_URL", updateUrl("update.json"))
         }
     }
 
@@ -75,7 +82,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
     testOptions {
         unitTests.isIncludeAndroidResources = true

@@ -85,6 +85,12 @@ fun ShellScreen(navigator: AuraNavigator, initialTab: ShellTab = ShellTab.HOME) 
                 ShellTab.SETTINGS -> SettingsScreen(navigator)
             }
         }
+        // Voile plus haut que la barre : les onglets restent lisibles même sur une affiche claire.
+        Box(
+            Modifier.fillMaxWidth().height(TopBarHeight * 2).background(
+                Brush.verticalGradient(listOf(AuraColors.Scrim.copy(alpha = 0.9f), AuraColors.Scrim.copy(alpha = 0.6f), AuraColors.Scrim.copy(alpha = 0f))),
+            ),
+        )
         TopBar(
             selected = tab,
             onSelect = { selected = it.ordinal },
@@ -101,7 +107,6 @@ private fun TopBar(selected: ShellTab, onSelect: (ShellTab) -> Unit, tabFocus: F
         modifier
             .fillMaxWidth()
             .height(TopBarHeight)
-            .background(Brush.verticalGradient(listOf(AuraColors.Scrim.copy(alpha = 0.7f), AuraColors.Scrim.copy(alpha = 0f))))
             .padding(horizontal = AuraTvMetrics.SafeHorizontal),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -131,7 +136,7 @@ private fun TopBar(selected: ShellTab, onSelect: (ShellTab) -> Unit, tabFocus: F
                     onFocus = { onSelect(t) },
                     modifier = Modifier.testTag("tab_${t.name}").then(if (t == selected) Modifier.focusRequester(tabFocus) else Modifier),
                     colors = TabDefaults.pillIndicatorTabColors(
-                        contentColor = AuraColors.OnSurfaceMuted,
+                        contentColor = AuraColors.OnSurface.copy(alpha = 0.72f),
                         selectedContentColor = AuraColors.OnSurface,
                         focusedContentColor = AuraColors.Background,
                         focusedSelectedContentColor = AuraColors.Background,

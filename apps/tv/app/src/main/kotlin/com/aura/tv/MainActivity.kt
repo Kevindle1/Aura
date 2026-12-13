@@ -16,4 +16,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /** Retour au premier plan (veille, autre app) : catalogues et guide de plus de 12 h rafraîchis en arrière-plan. */
+    override fun onStart() {
+        super.onStart()
+        (application as AuraApplication).container.sources?.refreshStale()
+    }
 }

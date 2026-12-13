@@ -19,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -69,8 +71,9 @@ fun MovieDetailScreen(id: MediaId, navigator: AuraNavigator) {
     MovieDetailContent(
         movie = d.movie,
         related = d.related,
-        progress = progressMap[id],
-        isFavorite = id in favorites,
+        // Progression de la version regardée le plus récemment (les versions sont des flux distincts).
+        progress = (listOf(d.movie.id) + d.movie.versions.map { it.id }).mapNotNull { progressMap[it] }.maxByOrNull { it.updatedAtMillis },
+        isFavorite = d.movie.id in favorites || id in favorites,
         isDemo = container.catalog.isDemo,
         navigator = navigator,
     )
@@ -93,6 +96,11 @@ fun MovieDetailContent(
         primary.tryRequestFocus()
     }
     val resumable = progress?.isResumable == true
+    // Version choisie : celle de la reprise, sinon la version principale.
+    var version by remember(movie.id) {
+        mutableStateOf(movie.versions.firstOrNull { it.id == progress?.mediaId } ?: movie.versions.firstOrNull())
+    }
+    val playId = version?.id ?: movie.id
 
     Box(Modifier.fillMaxSize()) {
         ImmersiveBackdrop(movie.backdrop, debounce = false)
@@ -115,16 +123,28 @@ fun MovieDetailContent(
                                 text = "Reprendre",
                                 secondaryText = Formatting.remaining(progress.remainingMillis),
                                 icon = AuraIcons.Play,
-                                onClick = { navigator.play(movie.id, true) },
+                                onClick = { navigator.play(playId, true) },
                                 modifier = Modifier.focusRequester(primary).testTag("primaryAction"),
                             )
-                            AuraButton(text = "Depuis le début", icon = AuraIcons.Restart, onClick = { navigator.play(movie.id, false) })
+                            AuraButton(text = "Depuis le début", icon = AuraIcons.Restart, onClick = { navigator.play(playId, false) })
                         } else {
                             AuraButton(
                                 text = "Lecture",
                                 icon = AuraIcons.Play,
-                                onClick = { navigator.play(movie.id, false) },
+                                onClick = { navigator.play(playId, false) },
                                 modifier = Modifier.focusRequester(primary).testTag("primaryAction"),
+                            )
+                        }
+                        if (movie.versions.size > 1) {
+                            // Bouton cyclique : OK passe à la version suivante (4K, VOSTFR, autre source…).
+                            AuraButton(
+                                text = version?.label ?: "Version",
+                                secondaryText = "${movie.versions.indexOf(version) + 1}/${movie.versions.size}",
+                                onClick = {
+                                    val i = movie.versions.indexOf(version)
+                                    version = movie.versions[(i + 1) % movie.versions.size]
+                                },
+                                modifier = Modifier.testTag("versionButton"),
                             )
                         }
                         AuraButton(

@@ -87,6 +87,8 @@ class JellyfinConnector(private val http: SourceHttp, override val type: SourceT
     override suspend fun fetch(config: SourceConfig, secrets: SourceSecrets, nowMillis: Long): SourceSnapshot {
         val base = root(config.serverUrl)
         val fields = "Overview,Genres,People,DateCreated,ProductionYear,OfficialRating"
+        val report = progressReporter()
+        report("Films…")
         val movies = items(config, secrets, {
             addQueryParameter("IncludeItemTypes", "Movie"); addQueryParameter("Recursive", "true")
             addQueryParameter("Fields", fields); addQueryParameter("SortBy", "SortName")
@@ -109,6 +111,7 @@ class JellyfinConnector(private val http: SourceHttp, override val type: SourceT
                 adult = m.str("OfficialRating")?.let { it.equals("XXX", true) || it.equals("X", true) || it == "FR-18" } == true,
             )
         }
+        report("Séries…")
         val series = items(config, secrets, {
             addQueryParameter("IncludeItemTypes", "Series"); addQueryParameter("Recursive", "true")
             addQueryParameter("Fields", fields); addQueryParameter("SortBy", "SortName")

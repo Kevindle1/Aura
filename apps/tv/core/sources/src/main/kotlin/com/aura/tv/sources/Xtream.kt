@@ -45,7 +45,13 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
         val base = baseUrl(config.serverUrl)
         val u = config.username
         val p = secrets.password
-        suspend fun <T> list(action: String, map: (JsonObject) -> T?): List<T> = http.getJsonArray(api(base, u, p, action), map = map)
+        val report = progressReporter()
+        suspend fun <T> list(action: String, map: (JsonObject) -> T?): List<T> {
+            val label = when (action) { "get_live_streams" -> "Chaînes"; "get_vod_streams" -> "Films"; "get_series" -> "Séries"; else -> null }
+            if (label != null) report("$label…")
+            val counter = label?.let { ProgressCounter(report, it) }
+            return http.getJsonArray(api(base, u, p, action)) { o -> map(o)?.also { counter?.tick() } }.also { counter?.done() }
+        }
         suspend fun categories(action: String): Map<String, String> =
             list(action) { it.str("category_id").orEmpty() to it.str("category_name").orEmpty() }.toMap()
 
@@ -77,6 +83,7 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
                 addedAtMillis = s.str("added")?.toLongOrNull()?.times(1000),
                 locator = "movie:$id:${s.str("container_extension") ?: "mp4"}",
                 adult = s.str("is_adult") == "1" || Parental.isAdultLabel(vodCats[s.str("category_id")].orEmpty()),
+                group = vodCats[s.str("category_id")].orEmpty(),
             )
         }
 
@@ -97,11 +104,13 @@ class XtreamConnector(private val http: SourceHttp) : SourceConnector {
                 backdrop = (s["backdrop_path"] as? JsonArray)?.firstOrNull()?.let { (it as? JsonPrimitive)?.contentOrNull }?.takeIf { it.isNotBlank() },
                 addedAtMillis = s.str("last_modified")?.toLongOrNull()?.times(1000),
                 adult = s.str("is_adult") == "1" || Parental.isAdultLabel(seriesCats[s.str("category_id")].orEmpty()),
+                group = seriesCats[s.str("category_id")].orEmpty(),
             )
         }
 
         val programs = if (channels.isNotEmpty()) runCatching {
             val epgIds = channels.mapNotNull { it.epgId?.lowercase() }.toSet()
+            report("Guide des programmes…")
             val guide = http.get(xmltv(base, u, p)) { stream ->
                 Xmltv.parse(stream.reader(Charsets.UTF_8), nowMillis - SourceConnector.EPG_PAST_MS, nowMillis + SourceConnector.EPG_FUTURE_MS) { id, _ ->
                     id.lowercase() in epgIds

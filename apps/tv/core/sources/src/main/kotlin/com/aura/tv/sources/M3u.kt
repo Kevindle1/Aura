@@ -130,7 +130,13 @@ class M3uConnector(private val http: SourceHttp) : SourceConnector {
         val movies = ArrayList<SMovie>()
         val episodes = LinkedHashMap<String, MutableList<Pair<M3uEntry, M3u.EpisodeName>>>()
         val seriesNames = HashMap<String, String>()
-        val epgUrls = http.get(url) { stream -> M3u.parse(stream.reader(Charsets.UTF_8)) { e -> add(e, channels, movies, episodes, seriesNames) } }
+        val report = progressReporter()
+        report("Lecture de la playlist…")
+        val counter = ProgressCounter(report, "Playlist")
+        val epgUrls = http.get(url) { stream ->
+            M3u.parse(stream.reader(Charsets.UTF_8)) { e -> add(e, channels, movies, episodes, seriesNames); counter.tick() }
+        }
+        counter.done()
         if (channels.isEmpty() && movies.isEmpty() && episodes.isEmpty()) {
             throw SourceException(SourceException.Kind.BAD_FORMAT, "La playlist est vide ou n'est pas au format M3U.")
         }
@@ -139,6 +145,7 @@ class M3uConnector(private val http: SourceHttp) : SourceConnector {
 
         val epgUrl = secrets.epgUrl.ifEmpty { playlist.epgUrls.firstOrNull().orEmpty() }
         val programs = if (epgUrl.isNotEmpty() && channels.isNotEmpty()) {
+            report("Guide des programmes…")
             runCatching { loadGuide(epgUrl, channels, nowMillis) }.getOrDefault(emptyMap())
         } else emptyMap()
 
@@ -157,7 +164,7 @@ class M3uConnector(private val http: SourceHttp) : SourceConnector {
                 M3u.Kind.LIVE -> channels += SChannel(e.url, e.name, e.group, e.logo, e.tvgId, e.url)
                 M3u.Kind.MOVIE -> {
                     val (title, year) = M3u.titleAndYear(e.name)
-                    movies += SMovie(e.url, title, year, genres = listOfNotNull(cleanGroup(e.group)), poster = e.logo, locator = e.url)
+                    movies += SMovie(e.url, title, year, genres = listOfNotNull(cleanGroup(e.group)), poster = e.logo, locator = e.url, group = e.group)
                 }
                 M3u.Kind.EPISODE -> {
                     val ep = M3u.episodeName(e.name) ?: M3u.EpisodeName(e.group.ifEmpty { e.name }, 1, 0)
@@ -180,6 +187,7 @@ class M3uConnector(private val http: SourceHttp) : SourceConnector {
                 title = seriesNames.getValue(key),
                 genres = listOfNotNull(cleanGroup(first.group)),
                 poster = list.firstNotNullOfOrNull { it.first.logo },
+                group = first.group,
                 episodes = list.mapIndexed { i, (entry, ep) ->
                     SEpisode(entry.url, ep.season, if (ep.episode > 0) ep.episode else i + 1, "Épisode ${if (ep.episode > 0) ep.episode else i + 1}", locator = entry.url)
                 }.distinctBy { it.season to it.number }.sortedWith(compareBy({ it.season }, { it.number })),

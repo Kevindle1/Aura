@@ -196,6 +196,9 @@ fun TrackPanel(
     onContentScale: (ContentScale) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Choix mémorisés pour les lectures suivantes (`null` = sous-titres désactivés). */
+    onAudioLanguage: (String?) -> Unit = {},
+    onTextLanguage: (String?) -> Unit = {},
 ) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.tryRequestFocus() }
@@ -219,6 +222,7 @@ fun TrackPanel(
                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                         .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
                         .build()
+                    f.language?.let(onAudioLanguage)
                 },
             )
         }
@@ -228,6 +232,7 @@ fun TrackPanel(
     val subtitles = listOf(
         TrackOption("Désactivés", null, textDisabled, true) {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+            onTextLanguage(null)
         },
     ) + textGroups.flatMap { group ->
         (0 until group.length).map { i ->
@@ -237,6 +242,7 @@ fun TrackPanel(
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                     .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
                     .build()
+                onTextLanguage(f.language)
             }
         }
     }

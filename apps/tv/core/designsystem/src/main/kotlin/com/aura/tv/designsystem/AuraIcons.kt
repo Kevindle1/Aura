@@ -21,8 +21,15 @@ object AuraIcons {
         path(fill = SolidColor(Color.White)) { moveTo(6.5f, 4.5f); lineTo(10f, 4.5f); lineTo(10f, 19.5f); lineTo(6.5f, 19.5f); close() }
         path(fill = SolidColor(Color.White)) { moveTo(14f, 4.5f); lineTo(17.5f, 4.5f); lineTo(17.5f, 19.5f); lineTo(14f, 19.5f); close() }
     }
+    val Star = icon("star") {
+        path(fill = SolidColor(Color.White)) {
+            moveTo(12f, 3.5f); lineTo(14.6f, 9f); lineTo(20.5f, 9.6f); lineTo(16f, 13.6f); lineTo(17.3f, 19.5f)
+            lineTo(12f, 16.5f); lineTo(6.7f, 19.5f); lineTo(8f, 13.6f); lineTo(3.5f, 9.6f); lineTo(9.4f, 9f); close()
+        }
+    }
     val Plus = icon("plus") { stroke { moveTo(12f, 5f); lineTo(12f, 19f); moveTo(5f, 12f); lineTo(19f, 12f) } }
     val Check = icon("check") { stroke { moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 7f) } }
+    val Download = icon("download") { stroke { moveTo(12f, 4f); lineTo(12f, 15f); moveTo(7f, 10f); lineTo(12f, 15f); lineTo(17f, 10f); moveTo(5f, 19f); lineTo(19f, 19f) } }
     val Restart = icon("restart") {
         stroke { moveTo(5f, 12f); arcToRelative(7f, 7f, 0f, true, false, 2.05f, -4.95f); moveTo(4.5f, 4f); lineTo(4.5f, 8.5f); lineTo(9f, 8.5f) }
     }

@@ -148,6 +148,7 @@ private fun SourceForm(type: SourceType, onDone: () -> Unit, onCancel: () -> Uni
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var success by remember { mutableStateOf<String?>(null) }
+    var progress by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val firstField = remember { FocusRequester() }
     val submit = remember { FocusRequester() }
@@ -167,6 +168,7 @@ private fun SourceForm(type: SourceType, onDone: () -> Unit, onCancel: () -> Uni
                         password = values[SourceField.PASSWORD].orEmpty(),
                         epgUrl = values[SourceField.EPG_URL].orEmpty(),
                     ),
+                    onProgress = { progress = it },
                 )
                 success = listOfNotNull(
                     added.channelCount.takeIf { it > 0 }?.let { plural(it, "chaîne", "chaînes") },
@@ -182,6 +184,7 @@ private fun SourceForm(type: SourceType, onDone: () -> Unit, onCancel: () -> Uni
                 error = "Ajout impossible. Vérifiez les informations saisies."
             } finally {
                 busy = false
+                progress = null
             }
         }
     }
@@ -225,7 +228,7 @@ private fun SourceForm(type: SourceType, onDone: () -> Unit, onCancel: () -> Uni
                 AuraButton(
                     when {
                         success != null -> "Ajoutée"
-                        busy -> "Connexion…"
+                        busy -> progress ?: "Connexion…"
                         else -> "Tester et ajouter"
                     },
                     onClick = ::send,

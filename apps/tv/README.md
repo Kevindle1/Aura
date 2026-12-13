@@ -49,6 +49,19 @@ Signature de l'APK release : copier `keystore.properties.example` en `keystore.p
 ou définir `AURA_KEYSTORE_FILE`, `AURA_KEYSTORE_PASSWORD`, `AURA_KEY_ALIAS`, `AURA_KEY_PASSWORD`.
 Sans clé, l'APK est signé avec la clé de débogage (installable pour tester, pas publiable) et Gradle l'indique.
 
+## Publier une mise à jour (Réglages › Mise à jour)
+
+1. Choisir une adresse HTTPS publique où déposer les fichiers, par exemple les *releases* d'un dépôt GitHub public :
+   `https://github.com/<compte>/aura-releases/releases/latest/download`.
+2. Compiler avec cette adresse : `./gradlew :app:assembleProdRelease -Paura.updateBase=<adresse>`
+   (ou `aura.updateBase=<adresse>` dans `~/.gradle/gradle.properties`).
+3. Augmenter `versionCode` / `versionName`, recompiler, puis générer le manifeste :
+   `tools/make_update_manifest.sh app/build/outputs/apk/prod/release/app-prod-release.apk <adresse>/aura-tv.apk "Nouveautés…" > update.json`
+4. Déposer `aura-tv.apk` et `update.json` (`update-demo.json` pour la variante démo) à l'adresse choisie.
+
+Le téléviseur vérifie l'empreinte SHA-256 avant d'installer. La nouvelle version doit être signée avec **la même clé**
+que celle installée. La première fois, Android demande d'autoriser AURA à installer des applications.
+
 ## Contrôle parental et données de l'appareil
 
 - **Réglages › Contrôle parental** : les contenus adultes (catégories « Adultes », « XXX », « +18 »…, drapeaux des

@@ -55,7 +55,12 @@ data class Movie(
     override val attribution: String? = null,
     override val platforms: List<Platform> = emptyList(),
     override val addedAtMillis: Long? = null,
+    /** Versions d'un même film (4K, VOSTFR, autre source…) regroupées sous une seule fiche ; vide = une seule. */
+    val versions: List<MovieVersion> = emptyList(),
 ) : MediaItem
+
+/** Une version lisible d'un film ; [label] : « 4K », « VOSTFR », « HD · MULTI »… */
+data class MovieVersion(val id: MediaId, val label: String)
 
 data class Series(
     override val id: MediaId,

@@ -13,6 +13,7 @@ import com.aura.tv.model.ImageRef
 import com.aura.tv.model.MediaId
 import com.aura.tv.model.MediaItem
 import com.aura.tv.model.Movie
+import com.aura.tv.model.MovieVersion
 import com.aura.tv.model.Program
 import com.aura.tv.model.ProgressRepository
 import com.aura.tv.model.Season
@@ -52,8 +53,13 @@ class CatalogIndex(
     val rawSeries: Map<MediaId, Pair<String, SSeries>>,
     /** Contenus adultes (masqués tant que le contrôle parental n'est pas déverrouillé). */
     val adult: Set<MediaId> = emptySet(),
+    /** Catégorie fournisseur de chaque contenu (clé [groupKey]) : masquage par catégorie ou par pays. */
+    val groups: Map<MediaId, String> = emptyMap(),
 ) {
-    val moviesById = movies.associateBy { it.id }
+    /** Toutes les versions d'un film mènent à sa fiche (reprise d'une version non principale). */
+    val moviesById: Map<MediaId, Movie> = HashMap<MediaId, Movie>(movies.size * 2).also { map ->
+        for (m in movies) { map[m.id] = m; for (v in m.versions) map[v.id] = m }
+    }
     val seriesById = series.associateBy { it.id }
 
     /** Titres et genres normalisés, calculés une fois : la recherche reste rapide sur 100 000 titres. */
@@ -75,9 +81,48 @@ class CatalogIndex(
     fun withoutAdult(): CatalogIndex =
         if (adult.isEmpty()) this
         else CatalogIndex(
-            movies.filterNot { it.id in adult }, series.filterNot { it.id in adult }, channels.filterNot { it.id in adult },
-            streams.filterKeys { it !in adult }, rawSeries.filterKeys { it !in adult }, emptySet(),
+            movies.mapNotNull { m -> withVersions(m) { it !in adult } }, series.filterNot { it.id in adult }, channels.filterNot { it.id in adult },
+            streams.filterKeys { it !in adult }, rawSeries.filterKeys { it !in adult }, emptySet(), groups,
         )
+
+    /** Index sans les catégories / pays masqués par l'utilisateur. */
+    fun filtered(filter: CatalogFilter): CatalogIndex {
+        if (filter.isEmpty) return this
+        val hiddenCache = HashMap<String, Boolean>()
+        fun visible(id: MediaId): Boolean {
+            val key = groups[id] ?: return true
+            return !hiddenCache.getOrPut(key) {
+                val kind = GroupKind.valueOf(key.substringBefore('|'))
+                filter.hides(kind, key.substringAfter('|'))
+            }
+        }
+        return CatalogIndex(
+            movies.mapNotNull { m -> withVersions(m, ::visible) }, series.filter { visible(it.id) }, channels.filter { visible(it.id) },
+            streams, rawSeries, adult, groups,
+        )
+    }
+
+    /** Catégories présentes dans le catalogue, pour Réglages › Catégories. */
+    fun groupInfos(): List<GroupInfo> {
+        val counts = HashMap<String, Int>()
+        for (key in groups.values) counts.merge(key, 1, Int::plus)
+        return counts.map { (key, count) ->
+            val kind = GroupKind.valueOf(key.substringBefore('|'))
+            val raw = key.substringAfter('|')
+            GroupInfo(kind, raw, M3uConnector.cleanGroup(raw) ?: raw, CatalogFilter.prefixOf(raw), count)
+        }.sortedWith(compareBy({ it.kind }, { normalize(it.label) }))
+    }
+
+    /** Garde les versions acceptées ; `null` si aucune ne l'est. */
+    private inline fun withVersions(m: Movie, keep: (MediaId) -> Boolean): Movie? {
+        if (m.versions.isEmpty()) return m.takeIf { keep(it.id) }
+        val kept = m.versions.filter { keep(it.id) }
+        return when {
+            kept.isEmpty() -> null
+            kept.size == m.versions.size -> m
+            else -> m.copy(id = kept.first().id, versions = if (kept.size > 1) kept else emptyList())
+        }
+    }
 
     companion object {
         /** Les chaînes absentes du plan sont numérotées à partir de 1000, dans l'ordre des sources. */
@@ -93,6 +138,9 @@ class CatalogIndex(
             val series = ArrayList<Series>()
             val channels = ArrayList<Channel>()
             val adult = HashSet<MediaId>()
+            val groups = HashMap<MediaId, String>()
+            val rawMovies = ArrayList<Movie>()
+            val movieTags = HashMap<MediaId, List<String>>()
             val taken = HashSet<Int>()
             val unmatched = ArrayList<Pair<SourceSnapshot, SChannel>>()
 
@@ -100,6 +148,7 @@ class CatalogIndex(
                 val id = mediaId(snap.sourceId, "c", c.key)
                 streams[id] = StreamRef(snap.sourceId, c.locator)
                 if (c.adult || Parental.isAdultLabel(c.group) || Parental.isAdultLabel(c.name)) adult += id
+                if (c.group.isNotBlank()) groups[id] = groupKey(GroupKind.LIVE, c.group)
                 return Channel(
                     id = id, number = number, name = displayName,
                     category = M3uConnector.cleanGroup(c.group) ?: "Chaînes",
@@ -123,8 +172,11 @@ class CatalogIndex(
                     val id = mediaId(snap.sourceId, "m", m.key)
                     streams[id] = StreamRef(snap.sourceId, m.locator)
                     if (m.adult || m.genres.any(Parental::isAdultLabel)) adult += id
-                    movies += Movie(
-                        id = id, title = m.title, year = m.year ?: 0, durationMinutes = m.durationMinutes ?: 0,
+                    if (m.group.isNotBlank()) groups[id] = groupKey(GroupKind.MOVIE, m.group)
+                    val (cleanTitle, tags) = Versions.split(m.title)
+                    movieTags[id] = tags
+                    rawMovies += Movie(
+                        id = id, title = cleanTitle, year = m.year ?: 0, durationMinutes = m.durationMinutes ?: 0,
                         genres = m.genres, synopsis = m.synopsis, directors = m.directors, cast = m.cast,
                         poster = m.poster?.let(ImageRef::Url), backdrop = (m.backdrop ?: m.poster)?.let(ImageRef::Url),
                         addedAtMillis = m.addedAtMillis,
@@ -134,6 +186,7 @@ class CatalogIndex(
                     val id = mediaId(snap.sourceId, "s", s.key)
                     rawSeries[id] = snap.sourceId to s
                     if (s.adult || s.genres.any(Parental::isAdultLabel)) adult += id
+                    if (s.group.isNotBlank()) groups[id] = groupKey(GroupKind.SERIES, s.group)
                     series += toSeries(snap.sourceId, id, s, s.episodes, streams)
                 }
             }
@@ -144,9 +197,35 @@ class CatalogIndex(
                 channels += channel(snap, c, next, ChannelPlan.stripDecorations(c.name).ifEmpty { c.name })
             }
             channels.sortBy { it.number }
+            movies += mergeVersions(rawMovies, movieTags, adult)
             // Les épisodes d'une série adulte héritent du masquage.
             for (s in series) if (s.id in adult) s.seasons.forEach { se -> se.episodes.forEach { adult += it.id } }
-            return CatalogIndex(movies, series, channels, streams, rawSeries, adult)
+            return CatalogIndex(movies, series, channels, streams, rawSeries, adult, groups)
+        }
+
+        /**
+         * Doublons (même titre normalisé et même année) regroupés en une fiche ; la version jouée par
+         * défaut est la plus sûre ([Versions.rank]). Un film adulte contamine sa fiche entière.
+         */
+        private fun mergeVersions(raw: List<Movie>, tags: Map<MediaId, List<String>>, adult: MutableSet<MediaId>): List<Movie> {
+            val byKey = LinkedHashMap<String, MutableList<Movie>>()
+            for (m in raw) byKey.getOrPut(normalize(m.title) + "|" + m.year) { ArrayList(1) } += m
+            val out = ArrayList<Movie>(byKey.size)
+            for (list in byKey.values) {
+                if (list.size == 1) { out += list[0]; continue }
+                val sorted = list.sortedBy { Versions.rank(tags[it.id].orEmpty()) }
+                val main = sorted.first()
+                if (sorted.any { it.id in adult }) sorted.forEach { adult += it.id }
+                out += main.copy(
+                    synopsis = sorted.maxBy { it.synopsis.length }.synopsis,
+                    poster = main.poster ?: sorted.firstNotNullOfOrNull { it.poster },
+                    backdrop = main.backdrop ?: sorted.firstNotNullOfOrNull { it.backdrop },
+                    durationMinutes = sorted.maxOf { it.durationMinutes },
+                    addedAtMillis = sorted.mapNotNull { it.addedAtMillis }.maxOrNull(),
+                    versions = sorted.mapIndexed { i, m -> MovieVersion(m.id, Versions.label(tags[m.id].orEmpty(), i)) },
+                )
+            }
+            return out
         }
 
         fun toSeries(sourceId: String, id: MediaId, s: SSeries, episodes: List<SEpisode>?, streams: MutableMap<MediaId, StreamRef>): Series {
@@ -204,6 +283,8 @@ class SourcesCatalog(
     private val plan: ChannelPlan?,
     private val fallback: CatalogRepository? = null,
     private val parental: Parental? = null,
+    /** Catégories / pays masqués et chaînes favorites. `null` = aucun filtre. */
+    val prefs: CatalogPrefs? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : CatalogRepository {
 
@@ -213,6 +294,8 @@ class SourcesCatalog(
 
     private class Cached(val snapshots: List<SourceSnapshot>, val full: CatalogIndex) {
         val safe: CatalogIndex by lazy { full.withoutAdult() }
+        /** Dernier index filtré par les préférences, recalculé seulement quand elles changent. */
+        @Volatile var filteredFor: Triple<Boolean, CatalogFilter, CatalogIndex>? = null
     }
 
     @Volatile private var cached: Cached? = null
@@ -234,7 +317,20 @@ class SourcesCatalog(
         return c
     }
 
-    private fun visible(states: List<SourceState>): CatalogIndex = cachedFor(states).let { if (unlocked) it.full else it.safe }
+    private fun visible(states: List<SourceState>): CatalogIndex {
+        val c = cachedFor(states)
+        val open = unlocked
+        val base = if (open) c.full else c.safe
+        val filter = prefs?.state?.value ?: return base
+        c.filteredFor?.let { (o, f, index) -> if (o == open && f == filter) return index }
+        return base.filtered(filter).also { c.filteredFor = Triple(open, filter, it) }
+    }
+
+    /** Catégories des sources (sans les contenus adultes masqués), pour Réglages › Catégories. */
+    suspend fun groups(): List<GroupInfo> = withContext(Dispatchers.Default) {
+        manager.loaded.first { it }
+        cachedFor(manager.sources.value).let { if (unlocked) it.full else it.safe }.groupInfos()
+    }
 
     private suspend fun index(): CatalogIndex = withContext(Dispatchers.Default) {
         manager.loaded.first { it }
@@ -250,7 +346,8 @@ class SourcesCatalog(
                 if (empty && fallback != null) fallback.home()
                 else combine(
                     progress.observeAll(), favorites.observe(), parental?.unlocked ?: flowOf(true), episodesVersion,
-                ) { progressMap, favs, _, _ ->
+                    prefs?.state ?: flowOf(CatalogFilter()),
+                ) { progressMap, favs, _, _, _ ->
                     buildHome(visible(manager.sources.value), progressMap, favs)
                 }
             }
@@ -270,7 +367,13 @@ class SourcesCatalog(
             null
         }
         val now = System.currentTimeMillis()
-        val live = index.channels.sortedWith(compareBy({ ch -> if (ch.programs.any { it.isOnAir(now) }) 0 else 1 }, { it.number }))
+        // Chaînes favorites d'abord (dans l'ordre choisi), puis celles qui ont un programme en cours.
+        val favChannels = prefs?.state?.value?.favoriteChannels.orEmpty().withIndex().associate { (i, id) -> id to i }
+        val live = index.channels.sortedWith(compareBy(
+            { ch -> favChannels[ch.id.value] ?: Int.MAX_VALUE },
+            { ch -> if (ch.programs.any { it.isOnAir(now) }) 0 else 1 },
+            { it.number },
+        ))
         return HomeContent(
             featured = recent.filter { it.backdrop != null }.take(5),
             isDemo = false,

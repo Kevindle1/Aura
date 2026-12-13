@@ -114,10 +114,30 @@ fun SettingsScreen(navigator: AuraNavigator) {
                 buttonModifier = { key -> with(entry) { Modifier.remembered("$id:$key") } },
             )
         }
+        if (sources.isNotEmpty() && container.catalogPrefs != null) {
+            item {
+                Column(Modifier.padding(top = 18.dp)) {
+                    Text("Catégories", style = AuraTheme.type.headline)
+                    Text(
+                        "Masquez des pays ou des catégories entières pour garder un catalogue lisible.",
+                        style = AuraTheme.type.body, color = AuraColors.OnSurfaceMuted, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp),
+                    )
+                    with(entry) {
+                        AuraButton(
+                            "Gérer les catégories", onClick = navigator.openCategories,
+                            modifier = Modifier.remembered("categories").testTag("openCategories"),
+                        )
+                    }
+                }
+            }
+        }
         container.parental?.let { parental ->
             item {
                 ParentalSection(parental) { key -> with(entry) { Modifier.remembered("parental:$key") } }
             }
+        }
+        item {
+            UpdateSection(buttonModifier = { key -> with(entry) { Modifier.remembered("update:$key") } })
         }
         item {
             Text(
@@ -215,7 +235,7 @@ private fun statusLine(s: SourceState): Pair<String, androidx.compose.ui.graphic
         s.guideCount.takeIf { it > 0 }?.let { "guide : ${count(it, "chaîne", "chaînes")}" },
     ).joinToString("  ·  ").ifEmpty { "Aucun contenu trouvé" }
     return when (s.status) {
-        SourceState.Status.SYNCING -> "Synchronisation en cours…  ·  $counts" to AuraColors.OnSurfaceMuted
+        SourceState.Status.SYNCING -> "Synchronisation  ·  ${s.progress ?: "connexion…"}" to AuraColors.OnSurfaceMuted
         SourceState.Status.READY -> "Prête  ·  $counts" to AuraColors.AccentBright
         SourceState.Status.ERROR -> "${s.error ?: "Erreur"}${if (s.snapshot != null) "  ·  dernier catalogue conservé" else ""}" to AuraColors.Error
     }

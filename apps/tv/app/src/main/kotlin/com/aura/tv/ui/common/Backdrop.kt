@@ -32,7 +32,8 @@ fun ImmersiveBackdrop(image: ImageRef?, modifier: Modifier = Modifier, debounce:
     }
     Box(modifier.fillMaxSize()) {
         Crossfade(shown, animationSpec = tween(AuraMotion.BackdropCrossfadeMillis), label = "backdrop") { ref ->
-            AuraImage(ref, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopEnd, fallback = {})
+            AuraImage(ref, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopEnd,
+                fallback = { com.aura.tv.designsystem.components.AmbientBackdrop() })
         }
         BackdropScrims()
     }

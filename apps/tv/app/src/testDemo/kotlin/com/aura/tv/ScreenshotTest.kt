@@ -132,7 +132,7 @@ class ScreenshotTest {
         compose.setContent {
             AuraTestHarness(container) {
                 Box(Modifier.fillMaxSize().background(AuraColors.Background)) {
-                    EmptyState("Bienvenue dans AURA", "Ajoutez une source compatible depuis les réglages pour retrouver vos films, séries et chaînes ici.")
+                    EmptyState("Bienvenue dans AURA", "Ajoutez une source (M3U, Xtream Codes, Jellyfin ou Emby) dans Réglages pour retrouver vos films, séries et chaînes ici.", actionLabel = "Ajouter une source")
                 }
             }
         }

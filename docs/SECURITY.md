@@ -43,3 +43,9 @@ HTTPS obligatoire (Caddy), en-têtes de sécurité, CORS fermé, validation Pyda
 
 ## 7. TMDb
 Clé API côté serveur uniquement. Seuls titre et année (et type) sont envoyés à TMDb, jamais l'URL de source ni l'identité de l'utilisateur.
+
+## 8. Mise à jour de l'application
+- Manifeste et APK téléchargés uniquement en **HTTPS** ; l'empreinte **SHA-256** du manifeste est vérifiée avant toute installation (fichier supprimé sinon).
+- Installation par `PackageInstaller` avec confirmation de l'utilisateur (permission `REQUEST_INSTALL_PACKAGES`, accordée par l'utilisateur dans « Sources inconnues »).
+- Android refuse toute mise à jour signée par une autre clé que celle de l'APK installé : la clé de signature release ne doit jamais être dans le dépôt.
+- Aucun identifiant ni jeton n'est envoyé au serveur de mises à jour.

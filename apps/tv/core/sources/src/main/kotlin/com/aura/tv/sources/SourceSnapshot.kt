@@ -47,6 +47,8 @@ data class SMovie(
     val addedAtMillis: Long? = null,
     val locator: String,
     val adult: Boolean = false,
+    /** Catégorie brute du fournisseur (« FR | FILMS 4K ») : sert à masquer des groupes ou des pays. */
+    val group: String = "",
 )
 
 @Serializable
@@ -64,6 +66,8 @@ data class SSeries(
     /** `null` = épisodes chargés à la demande (Xtream, Jellyfin, Emby). */
     val episodes: List<SEpisode>? = null,
     val adult: Boolean = false,
+    /** Catégorie brute du fournisseur. */
+    val group: String = "",
 )
 
 @Serializable

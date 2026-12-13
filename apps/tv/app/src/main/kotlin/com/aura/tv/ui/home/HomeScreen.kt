@@ -98,6 +98,8 @@ fun HomeScreen(navigator: AuraNavigator) {
         HomeUiState.Empty -> EmptyState(
             title = "Bienvenue dans AURA",
             message = "Ajoutez une source (M3U, Xtream Codes, Jellyfin ou Emby) dans Réglages pour retrouver vos films, séries et chaînes ici.",
+            actionLabel = if (container.sources != null) "Ajouter une source" else null,
+            onAction = navigator.openAddSource,
         )
         is HomeUiState.Ready -> HomeContentView(s.content, navigator)
     }
