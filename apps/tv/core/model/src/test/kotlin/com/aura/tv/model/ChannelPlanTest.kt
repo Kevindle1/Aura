@@ -81,5 +81,6 @@ class ChannelPlanTest {
         assertEquals(201, sport.firstChannel?.number)
         assertEquals("France 2", (plan.resolve(2, channels) as NumberTarget.Tune).channel.name)
         assertEquals("Netflix", plan.preview(63, channels))
+        assertEquals(NumberTarget.OpenGuide, plan.resolve(26, channels))
     }
 }

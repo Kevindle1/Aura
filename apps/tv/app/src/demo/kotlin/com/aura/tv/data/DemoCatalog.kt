@@ -142,7 +142,7 @@ class DemoCatalog(
         val films = movies.filter { it.backdrop != null }
         return channelSkeleton.map { entry ->
             val n = entry.number
-            val programs = (-1..4).map { k ->
+            val programs = (-2..10).map { k ->
                 val film = films[(n * 3 + k + 7) % films.size]
                 val start = base + k * slot - (n % 3) * 10 * 60_000L
                 Program(film.title, start, start + slot, "Programme fictif de démonstration. ${film.synopsis}", film.backdrop)

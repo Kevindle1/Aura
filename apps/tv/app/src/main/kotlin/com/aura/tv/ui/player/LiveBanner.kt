@@ -105,7 +105,7 @@ fun LiveBanner(channel: Channel, isDemo: Boolean, modifier: Modifier = Modifier)
                         Spacer(Modifier.weight(1f))
                     }
                     Text(
-                        "▲▼ zapper   ·   0–9 numéro   ·   OK audio et sous-titres",
+                        "▲▼ zapper   ·   0–9 numéro   ·   Guide : grille   ·   OK audio",
                         style = AuraTheme.type.label,
                         color = AuraColors.OnSurfaceMuted,
                     )

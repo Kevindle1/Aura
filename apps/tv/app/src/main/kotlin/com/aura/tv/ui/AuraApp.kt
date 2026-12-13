@@ -24,6 +24,7 @@ import com.aura.tv.designsystem.AuraMotion
 import com.aura.tv.model.MediaId
 import com.aura.tv.model.Platform
 import com.aura.tv.ui.platform.PlatformScreen
+import com.aura.tv.ui.guide.GuideScreen
 import com.aura.tv.ui.detail.MovieDetailScreen
 import com.aura.tv.ui.detail.SeriesDetailScreen
 import com.aura.tv.ui.player.PlayerScreen
@@ -38,6 +39,9 @@ object Routes {
     const val SERIES = "series/{id}"
     const val PLAYER = "player/{id}?resume={resume}"
     const val PLATFORM = "platform/{id}"
+    const val GUIDE = "guide?channel={channel}"
+
+    fun guide(channel: MediaId?) = "guide?channel=${channel?.value.orEmpty()}"
 
     /** `null` = catalogue complet AURA. */
     fun platform(platform: Platform?) = "platform/${platform?.id ?: "aura"}"
@@ -54,6 +58,8 @@ class AuraNavigator(
     val play: (MediaId, resume: Boolean) -> Unit,
     val back: () -> Unit,
     val openPlatform: (Platform?) -> Unit = {},
+    /** Guide des programmes en grille, positionné sur une chaîne. */
+    val openGuide: (MediaId?) -> Unit = {},
 )
 
 @Composable
@@ -65,6 +71,7 @@ fun AuraApp(container: AppContainer) {
         play = { id, resume -> nav.navigate(Routes.player(id, resume)) },
         back = { nav.popBackStack() },
         openPlatform = { nav.navigate(Routes.platform(it)) },
+        openGuide = { nav.navigate(Routes.guide(it)) },
     )
     val fade = tween<Float>(AuraMotion.StandardMillis)
     // Horloge partagée (EPG, progression du direct) rafraîchie toutes les 30 s.
@@ -91,6 +98,13 @@ fun AuraApp(container: AppContainer) {
             composable(Routes.SERIES) { entry ->
                 SeriesDetailScreen(MediaId(entry.arguments?.getString("id").orEmpty()), navigator)
             }
+            composable(
+                Routes.GUIDE,
+                arguments = listOf(navArgument("channel") { type = NavType.StringType; defaultValue = "" }),
+            ) { entry ->
+                val channel = entry.arguments?.getString("channel").orEmpty()
+                GuideScreen(channel.takeIf { it.isNotEmpty() }?.let(::MediaId), navigator)
+            }
             composable(Routes.PLATFORM) { entry ->
                 PlatformScreen(Platform.fromId(entry.arguments?.getString("id").orEmpty()), navigator)
             }
@@ -105,6 +119,10 @@ fun AuraApp(container: AppContainer) {
                     onOpenPlatform = { platform ->
                         nav.popBackStack()
                         navigator.openPlatform(platform)
+                    },
+                    onOpenGuide = { channel ->
+                        nav.popBackStack()
+                        navigator.openGuide(channel)
                     },
                 )
             }

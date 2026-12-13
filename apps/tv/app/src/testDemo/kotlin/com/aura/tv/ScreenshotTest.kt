@@ -23,6 +23,7 @@ import com.aura.tv.ui.player.PlayerInfo
 import com.aura.tv.ui.player.PlayerUiState
 import com.aura.tv.ui.shell.ShellScreen
 import com.aura.tv.ui.shell.ShellTab
+import com.aura.tv.ui.guide.GuideScreen
 import com.aura.tv.ui.platform.PlatformScreen
 import com.aura.tv.ui.player.LiveBanner
 import com.aura.tv.model.Platform
@@ -203,5 +204,20 @@ class ScreenshotTest {
         }
         compose.waitForIdle()
         shot("16_live_banner")
+    }
+
+    @Test fun guide_grid() {
+        val container = testContainer()
+        compose.setContent { AuraTestHarness(container) { GuideScreen(MediaId("demo:channel:1"), nav.navigator) } }
+        compose.waitForIdle()
+        shot("17_guide")
+    }
+
+    @Test fun guide_later_in_the_evening() {
+        val container = testContainer()
+        compose.setContent { AuraTestHarness(container) { GuideScreen(MediaId("demo:channel:1"), nav.navigator) } }
+        compose.waitForIdle()
+        press(listOf(Key.DirectionDown, Key.DirectionRight, Key.DirectionRight, Key.DirectionRight, Key.DirectionRight))
+        shot("18_guide_later")
     }
 }

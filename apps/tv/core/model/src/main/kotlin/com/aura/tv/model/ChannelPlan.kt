@@ -141,6 +141,9 @@ sealed interface NumberTarget {
     data class Tune(val channel: Channel) : NumberTarget
     data class OpenPlatform(val platform: Platform) : NumberTarget
 
+    /** Numéro du guide des programmes (26 sur Freebox). */
+    data object OpenGuide : NumberTarget
+
     /** Mosaïque ou numéro de tête d'univers : on se place sur la première chaîne de l'univers. */
     data class Universe(val label: String, val firstChannel: Channel?) : NumberTarget
     data object Nothing : NumberTarget
@@ -154,6 +157,7 @@ fun ChannelPlan.resolve(number: Int, channels: List<Channel>): NumberTarget {
     val entry = entry(number)
     when (entry?.kind) {
         ChannelPlanEntry.Kind.App -> return entry.platform?.let { NumberTarget.OpenPlatform(it) } ?: NumberTarget.Nothing
+        ChannelPlanEntry.Kind.Guide -> return NumberTarget.OpenGuide
         ChannelPlanEntry.Kind.Mosaic -> {
             val first = channels.firstOrNull { it.category == entry.universe && it.number > number }
                 ?: channels.firstOrNull { it.number > number }

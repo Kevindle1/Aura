@@ -25,6 +25,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import com.aura.tv.designsystem.components.AuraChip
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.nativeKeyCode
+import androidx.compose.ui.input.key.type
 import com.aura.tv.model.NumberTarget
 import com.aura.tv.model.preview
 import com.aura.tv.model.resolve
@@ -106,17 +110,36 @@ fun LiveContent(channels: List<Channel>, navigator: AuraNavigator) {
             is NumberTarget.Tune -> navigator.play(target.channel.id, false)
             is NumberTarget.OpenPlatform -> navigator.openPlatform(target.platform)
             is NumberTarget.Universe -> target.firstChannel?.let(::jumpTo)
+            NumberTarget.OpenGuide -> navigator.openGuide(selected.id)
             NumberTarget.Nothing -> Unit
         }
     }
 
-    Box(Modifier.fillMaxSize().onPreviewKeyEvent { numbers.onKey(it) }) {
+    Box(
+        Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+            if (event.type == KeyEventType.KeyDown && event.key.nativeKeyCode == android.view.KeyEvent.KEYCODE_GUIDE) {
+                navigator.openGuide(selected.id)
+                true
+            } else {
+                numbers.onKey(event)
+            }
+        },
+    ) {
         Column(Modifier.fillMaxSize().padding(top = TopBarHeight + 8.dp)) {
             LazyRow(
                 modifier = Modifier.focusRestorer().testTag("universes"),
                 contentPadding = PaddingValues(horizontal = AuraTvMetrics.SafeHorizontal),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                item(key = "guide") {
+                    AuraChip(
+                        text = "Guide des programmes",
+                        selected = false,
+                        dot = AuraColors.AccentBright,
+                        onClick = { navigator.openGuide(selected.id) },
+                        modifier = Modifier.testTag("openGuide"),
+                    )
+                }
                 items(universes, key = { it.first }) { (label, first) ->
                     AuraChip(
                         text = "${universeStarts[label] ?: first.number}  $label",

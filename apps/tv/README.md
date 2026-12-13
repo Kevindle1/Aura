@@ -71,3 +71,6 @@ téléviseur réel** : lisibilité à 3 m, fluidité, comportement de la téléc
 | Direct (lecteur) : ▲ ▼ ou CH+ CH− | Chaîne suivante / précédente, avec bandeau d'infos |
 | Direct (lecteur) : 0–9 | Numéro de chaîne |
 | Direct (lecteur) : OK | Bandeau, puis audio et sous-titres |
+| Direct : Guide (ou 26, ou « Guide des programmes ») | Guide en grille |
+| Guide : ◀ ▶ / ▲ ▼ | Programme précédent / suivant (la grille avance par demi-heures) / chaîne précédente / suivante |
+| Guide : 0–9 | Aller à une chaîne ; OK sur un programme en cours : le regarder |

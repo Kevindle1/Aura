@@ -110,6 +110,7 @@ fun PlayerScreen(
     resume: Boolean,
     onExit: () -> Unit,
     onOpenPlatform: (Platform) -> Unit = {},
+    onOpenGuide: (MediaId) -> Unit = {},
 ) {
     val container = LocalAppContainer.current
     val context = LocalContext.current
@@ -217,6 +218,7 @@ fun PlayerScreen(
             is NumberTarget.Tune -> tune(target.channel)
             is NumberTarget.Universe -> target.firstChannel?.let(::tune)
             is NumberTarget.OpenPlatform -> onOpenPlatform(target.platform)
+            NumberTarget.OpenGuide -> onOpenGuide(currentId)
             NumberTarget.Nothing -> Unit
         }
     }
@@ -262,6 +264,7 @@ fun PlayerScreen(
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 state.lastInteraction++
+                if (isLive && event.key.nativeKeyCode == AndroidKeyEvent.KEYCODE_GUIDE) { onOpenGuide(currentId); return@onKeyEvent true }
                 if (isLive && state.error == null) return@onKeyEvent onLiveKey(event.key.nativeKeyCode, state, channels, currentId, ::tune)
                 when (event.key.nativeKeyCode) {
                     AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { togglePlay(); state.controlsVisible = true; true }

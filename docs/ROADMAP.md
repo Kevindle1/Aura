@@ -42,4 +42,5 @@ L'étape 1a (maquettes HTML) a été sautée à votre demande : la DA est évalu
 | Numérotation Freebox officielle (763 numéros, univers 100/200/…) | Testée | `ChannelPlanTest` |
 | Direct : saisie du numéro, univers, 63 → Netflix | Testée | Capture 15, test de navigation |
 | Lecteur direct : zapping ▲▼ / CH±, bandeau d'infos | Implémentée | Capture 16 (bandeau seul) ; zapping non testé sur appareil |
+| Guide des programmes en grille (2 h visibles, ligne « maintenant », numéros, 26 → guide) | Testée | Captures 17–18, `GuideTest`, test de navigation |
 | Tout ce qui précède sur la Philips | **Prévue** | Installation adb à faire |

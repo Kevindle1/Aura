@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.aura.tv.model.MediaId
 import com.aura.tv.ui.detail.MovieDetailScreen
 import com.aura.tv.ui.shell.ShellScreen
+import com.aura.tv.ui.guide.GuideScreen
 import com.aura.tv.ui.shell.ShellTab
 import com.aura.tv.ui.live.NUMBER_COMMIT_DELAY_MS
 import org.junit.Assert.assertEquals
@@ -123,5 +124,38 @@ class NavigationTest {
         compose.mainClock.advanceTimeBy(NUMBER_COMMIT_DELAY_MS + 100)
         compose.waitForIdle()
         compose.onNode(hasTestTag("channel_201")).assertIsFocused()
+    }
+
+    @Test fun guideGridNavigation() {
+        val container = testContainer()
+        compose.setContent { AuraTestHarness(container) { GuideScreen(MediaId("demo:channel:2"), nav.navigator) } }
+        compose.waitForIdle()
+        assertFocusInside("guideRow_2")
+
+        // OK sur le programme en cours : on regarde la chaîne.
+        press(Key.DirectionCenter)
+        assertEquals("play:demo:channel:2:false", nav.events.last())
+
+        // ▶ reste sur la chaîne, ▼ passe à la suivante.
+        press(Key.DirectionRight)
+        assertFocusInside("guideRow_2")
+        press(Key.DirectionDown)
+        assertFocusInside("guideRow_3")
+
+        // Numéro tapé : la grille va à la chaîne.
+        press(Key.Six)
+        compose.mainClock.advanceTimeBy(NUMBER_COMMIT_DELAY_MS + 100)
+        compose.waitForIdle()
+        assertFocusInside("guideRow_6")
+    }
+
+    @Test fun liveNumber26OpensGuide() {
+        val container = testContainer()
+        compose.setContent { AuraTestHarness(container) { ShellScreen(nav.navigator, initialTab = ShellTab.LIVE) } }
+        compose.waitForIdle()
+        press(Key.Two)
+        press(Key.Six)
+        press(Key.DirectionCenter)
+        assertEquals("guide:demo:channel:1", nav.events.last())
     }
 }
