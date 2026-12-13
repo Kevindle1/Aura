@@ -52,7 +52,7 @@ Sans clé, l'APK est signé avec la clé de débogage (installable pour tester, 
 ## Publier une mise à jour (Réglages › Mise à jour)
 
 1. Adresse configurée dans `gradle.properties` : dépôt public `kevindle1/aura` (onglet *Releases*).
-   `https://github.com/<compte>/aura-releases/releases/latest/download`.
+   `https://github.com/kevindle1/aura/releases/latest/download` (déjà configurée).
 2. Compiler avec cette adresse : `./gradlew :app:assembleProdRelease -Paura.updateBase=<adresse>`
    (ou `aura.updateBase=<adresse>` dans `~/.gradle/gradle.properties`).
 3. Augmenter `versionCode` / `versionName`, recompiler, puis générer le manifeste :
