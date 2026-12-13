@@ -33,6 +33,8 @@ import com.aura.tv.designsystem.components.AuraChip
 import com.aura.tv.designsystem.components.PosterCard
 import com.aura.tv.model.MediaItem
 import com.aura.tv.model.Movie
+import com.aura.tv.model.Platform
+import com.aura.tv.model.onPlatform
 import com.aura.tv.model.Series
 import com.aura.tv.ui.AuraNavigator
 import com.aura.tv.ui.LocalAppContainer
@@ -68,9 +70,14 @@ fun BrowseScreen(kind: BrowseKind, navigator: AuraNavigator) {
 @Composable
 fun BrowseGrid(kind: BrowseKind, items: List<MediaItem>, navigator: AuraNavigator) {
     var genre by rememberSaveable(kind) { mutableStateOf(ALL) }
-    val genres = listOf(ALL) + items.flatMap { it.genres }.groupingBy { it }.eachCount()
+    var platformId by rememberSaveable(kind) { mutableStateOf<String?>(null) }
+    val platform = platformId?.let(Platform::fromId)
+    val platforms = Platform.entries.filter { p -> items.any { p in it.platforms } }
+    val byPlatform = items.onPlatform(platform)
+    val genres = listOf(ALL) + byPlatform.flatMap { it.genres }.groupingBy { it }.eachCount()
         .entries.sortedByDescending { it.value }.map { it.key }
-    val shown = if (genre == ALL) items else items.filter { genre in it.genres }
+    if (genre !in genres) genre = ALL
+    val shown = if (genre == ALL) byPlatform else byPlatform.filter { genre in it.genres }
     val entry = rememberEntryFocus("browse.$kind", LocalAllowFocusGrab.current)
 
     Column(Modifier.fillMaxSize().padding(top = TopBarHeight + 16.dp)) {
@@ -84,6 +91,27 @@ fun BrowseGrid(kind: BrowseKind, items: List<MediaItem>, navigator: AuraNavigato
             )
         }
         Spacer(Modifier.height(14.dp))
+        if (platforms.isNotEmpty()) {
+            LazyRow(
+                modifier = Modifier.focusRestorer().testTag("platformChips"),
+                contentPadding = PaddingValues(horizontal = AuraTvMetrics.SafeHorizontal),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item(key = "all") {
+                    AuraChip(text = "Toutes les plateformes", selected = platform == null, onClick = { platformId = null })
+                }
+                items(platforms, key = { it.id }) { p ->
+                    AuraChip(
+                        text = p.label,
+                        selected = p == platform,
+                        dot = androidx.compose.ui.graphics.Color(p.signature),
+                        onClick = { platformId = if (p == platform) null else p.id },
+                        modifier = Modifier.testTag("chip_${p.id}"),
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
         LazyRow(
             modifier = Modifier.focusRestorer(),
             contentPadding = PaddingValues(horizontal = AuraTvMetrics.SafeHorizontal),

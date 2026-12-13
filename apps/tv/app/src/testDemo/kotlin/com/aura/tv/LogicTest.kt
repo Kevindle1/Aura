@@ -51,7 +51,11 @@ class LogicTest {
 
     @Test fun demoChannelsAlwaysHaveAProgramOnAir() = runTest {
         val channels = catalog.channels()
-        assertEquals(8, channels.size)
+        // Vrais noms et numéros Freebox (hors applications, mosaïques et bloc adulte).
+        assertTrue(channels.size > 700)
+        assertEquals("TF1", channels.first { it.number == 1 }.name)
+        assertEquals("France 2", channels.first { it.number == 2 }.name)
+        assertTrue(channels.none { it.number == 63 || it.number in 800..899 })
         channels.forEach { ch -> assertTrue(ch.name, ch.programs.any { it.isOnAir(FIXED_NOW) }) }
     }
 

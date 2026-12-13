@@ -59,6 +59,16 @@ import androidx.media3.ui.compose.modifiers.resizeWithContentScale
 import androidx.media3.ui.compose.state.rememberPresentationState
 import com.aura.tv.designsystem.AuraColors
 import com.aura.tv.model.MediaId
+import com.aura.tv.model.Channel
+import com.aura.tv.model.NumberTarget
+import com.aura.tv.model.Platform
+import com.aura.tv.model.preview
+import com.aura.tv.model.resolve
+import com.aura.tv.model.zap
+import com.aura.tv.ui.live.NumberEntryOverlay
+import com.aura.tv.ui.live.rememberNumberEntry
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import com.aura.tv.model.WatchProgress
 import com.aura.tv.ui.LocalAppContainer
 import kotlinx.coroutines.delay
@@ -66,16 +76,54 @@ import kotlinx.coroutines.launch
 
 private const val SEEK_STEP_MS = 10_000L
 private const val SAVE_INTERVAL_MS = 10_000L
+private const val LIVE_BANNER_MS = 5_000L
+
+/**
+ * Touches du direct, façon décodeur : ▲ / CH+ chaîne suivante, ▼ / CH− précédente,
+ * OK affiche le bandeau puis ouvre audio et sous-titres, ◀ ▶ affichent le bandeau.
+ */
+private fun onLiveKey(
+    keyCode: Int,
+    state: PlayerUiState,
+    channels: List<Channel>,
+    current: MediaId,
+    tune: (Channel) -> Unit,
+): Boolean {
+    when (keyCode) {
+        AndroidKeyEvent.KEYCODE_CHANNEL_UP, AndroidKeyEvent.KEYCODE_PAGE_UP, AndroidKeyEvent.KEYCODE_DPAD_UP ->
+            channels.zap(current, +1)?.let(tune)
+        AndroidKeyEvent.KEYCODE_CHANNEL_DOWN, AndroidKeyEvent.KEYCODE_PAGE_DOWN, AndroidKeyEvent.KEYCODE_DPAD_DOWN ->
+            channels.zap(current, -1)?.let(tune)
+        AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER ->
+            if (state.bannerVisible) state.panelOpen = true else state.bannerVisible = true
+        AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_DPAD_RIGHT, AndroidKeyEvent.KEYCODE_INFO ->
+            state.bannerVisible = true
+        else -> return false
+    }
+    return true
+}
 
 @OptIn(UnstableApi::class)
 @Composable
-fun PlayerScreen(id: MediaId, resume: Boolean, onExit: () -> Unit) {
+fun PlayerScreen(
+    id: MediaId,
+    resume: Boolean,
+    onExit: () -> Unit,
+    onOpenPlatform: (Platform) -> Unit = {},
+) {
     val container = LocalAppContainer.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val info by produceState<PlayerInfo?>(null, id) { value = resolvePlayerInfo(container.catalog, id) }
-    val uri by produceState<String?>(null, id) { value = container.catalog.playbackUri(id) }
+    // En direct, le zapping change de chaîne sans quitter le lecteur.
+    var currentId by remember { mutableStateOf(id) }
+    val info by produceState<PlayerInfo?>(null, currentId) { value = resolvePlayerInfo(container.catalog, currentId) }
+    val uri by produceState<String?>(null, currentId) { value = container.catalog.playbackUri(currentId) }
+    val isLive = info?.isLive == true
+    val channels by produceState(emptyList<Channel>(), isLive) {
+        if (isLive) value = container.catalog.channels().sortedBy { it.number }
+    }
+    val currentChannel = channels.firstOrNull { it.id == currentId }
 
     val player = remember {
         ExoPlayer.Builder(context)
@@ -88,7 +136,7 @@ fun PlayerScreen(id: MediaId, resume: Boolean, onExit: () -> Unit) {
     fun saveProgress() {
         val duration = player.duration
         if (info?.isLive == true || duration == C.TIME_UNSET || duration <= 0) return
-        val p = WatchProgress(id, player.currentPosition, duration, System.currentTimeMillis())
+        val p = WatchProgress(currentId, player.currentPosition, duration, System.currentTimeMillis())
         scope.launch { container.progress.save(p) }
     }
 
@@ -114,7 +162,7 @@ fun PlayerScreen(id: MediaId, resume: Boolean, onExit: () -> Unit) {
     LaunchedEffect(uri) {
         val source = uri ?: return@LaunchedEffect
         player.setMediaItem(Media3Item.fromUri(source))
-        if (resume) container.progress.get(id)?.takeIf { it.isResumable }?.let { player.seekTo(it.positionMillis) }
+        if (resume && currentId == id) container.progress.get(id)?.takeIf { it.isResumable }?.let { player.seekTo(it.positionMillis) }
         player.prepare()
         player.playWhenReady = true
     }
@@ -156,9 +204,42 @@ fun PlayerScreen(id: MediaId, resume: Boolean, onExit: () -> Unit) {
         }
     }
 
+    fun tune(channel: Channel) {
+        if (channel.id == currentId) { state.bannerVisible = true; return }
+        state.error = null
+        currentId = channel.id
+        state.bannerVisible = true
+        state.lastInteraction++
+    }
+
+    val numbers = rememberNumberEntry { number ->
+        when (val target = container.channelPlan.resolve(number, channels)) {
+            is NumberTarget.Tune -> tune(target.channel)
+            is NumberTarget.Universe -> target.firstChannel?.let(::tune)
+            is NumberTarget.OpenPlatform -> onOpenPlatform(target.platform)
+            NumberTarget.Nothing -> Unit
+        }
+    }
+
+    // Bandeau du direct : masqué automatiquement.
+    LaunchedEffect(state.bannerVisible, state.lastInteraction, state.panelOpen) {
+        if (state.bannerVisible && !state.panelOpen) {
+            delay(LIVE_BANNER_MS)
+            state.bannerVisible = false
+        }
+    }
+    // Le direct n'affiche jamais la barre de progression de la VOD.
+    LaunchedEffect(isLive) {
+        if (isLive) {
+            state.controlsVisible = false
+            state.bannerVisible = true
+        }
+    }
+
     BackHandler {
         when {
             state.panelOpen -> state.panelOpen = false
+            isLive && state.bannerVisible -> state.bannerVisible = false
             state.controlsVisible && state.error == null -> state.controlsVisible = false
             else -> onExit()
         }
@@ -177,9 +258,11 @@ fun PlayerScreen(id: MediaId, resume: Boolean, onExit: () -> Unit) {
             .fillMaxSize()
             .background(AuraColors.Background)
             .focusRequester(root)
+            .onPreviewKeyEvent { event -> isLive && !state.panelOpen && numbers.onKey(event) }
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 state.lastInteraction++
+                if (isLive && state.error == null) return@onKeyEvent onLiveKey(event.key.nativeKeyCode, state, channels, currentId, ::tune)
                 when (event.key.nativeKeyCode) {
                     AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { togglePlay(); state.controlsVisible = true; true }
                     AndroidKeyEvent.KEYCODE_MEDIA_PLAY -> { player.play(); true }
@@ -214,7 +297,22 @@ fun PlayerScreen(id: MediaId, resume: Boolean, onExit: () -> Unit) {
         if (state.buffering && state.error == null) LoadingRing(Modifier.align(Alignment.Center).size(44.dp))
 
         AnimatedVisibility(
-            visible = state.controlsVisible && state.error == null,
+            visible = isLive && state.bannerVisible && state.error == null && !state.panelOpen,
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(300)),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            currentChannel?.let { LiveBanner(it, isDemo = info?.isDemo == true) }
+        }
+
+        NumberEntryOverlay(
+            state = numbers,
+            preview = { container.channelPlan.preview(it, channels) },
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 27.dp, end = 48.dp),
+        )
+
+        AnimatedVisibility(
+            visible = info != null && !isLive && state.controlsVisible && state.error == null,
             enter = fadeIn(tween(180)),
             exit = fadeOut(tween(260)),
         ) {
@@ -265,6 +363,7 @@ class PlayerUiState {
     var lastInteraction by mutableIntStateOf(0)
     var tracksVersion by mutableIntStateOf(0)
     var contentScale by mutableStateOf(ContentScale.Fit)
+    var bannerVisible by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
 }
 

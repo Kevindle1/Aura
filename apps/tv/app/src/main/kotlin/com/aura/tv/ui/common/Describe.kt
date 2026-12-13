@@ -19,6 +19,8 @@ data class FocusInfo(
     val meta: String,
     val synopsis: String,
     val backdrop: ImageRef?,
+    /** Halo de couleur (ARGB) derrière l'information : couleur signature d'une plateforme. */
+    val tint: Long? = null,
 )
 
 fun MediaItem.metaLine(): String = when (this) {
@@ -50,6 +52,18 @@ fun Channel.toFocusInfo(now: Long): FocusInfo {
 
 fun HomeTile.toFocusInfo(now: Long): FocusInfo = when (this) {
     is HomeTile.Poster -> item.toFocusInfo()
+    is HomeTile.PlatformEntry -> FocusInfo(
+        key = key,
+        overline = if (platform == null) "AURA" else "Plateforme",
+        title = platform?.label ?: "Catalogue complet",
+        meta = listOf(
+            if (count > 1) "$count titres" else "$count titre",
+            platform?.let { "films et séries disponibles sur ${it.label}" } ?: "toutes plateformes et sources confondues",
+        ).joinToString("  ·  "),
+        synopsis = "",
+        backdrop = cover,
+        tint = platform?.signature,
+    )
     is HomeTile.Live -> channel.toFocusInfo(now)
     is HomeTile.Resume -> {
         val ep = episode

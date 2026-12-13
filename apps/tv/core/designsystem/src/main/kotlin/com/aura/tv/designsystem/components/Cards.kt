@@ -247,7 +247,14 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 
 /** Puce de filtre (genres, saisons). Sélectionnée : accent vert ; focalisée : blanc cassé. */
 @Composable
-fun AuraChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AuraChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Pastille de couleur avant le texte (ex. couleur d'une plateforme). */
+    dot: Color? = null,
+) {
     Surface(
         onClick = onClick,
         modifier = modifier.height(34.dp),
@@ -260,7 +267,11 @@ fun AuraChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mod
             focusedContentColor = AuraColors.Background,
         ),
     ) {
-        Box(Modifier.fillMaxHeight().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+        Row(Modifier.fillMaxHeight().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (dot != null) {
+                Box(Modifier.size(9.dp).clip(RoundedCornerShape(50)).background(dot))
+                Spacer(Modifier.width(8.dp))
+            }
             Text(text, style = AuraTheme.type.label, color = LocalContentColor.current)
         }
     }

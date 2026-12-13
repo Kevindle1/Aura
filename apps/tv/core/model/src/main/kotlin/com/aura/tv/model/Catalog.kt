@@ -5,7 +5,10 @@ import kotlinx.coroutines.flow.Flow
 /** Rubriques de l'accueil (cahier des charges §7). L'ordre et la visibilité seront personnalisables par profil. */
 enum class HomeSectionKind {
     FEATURED, CONTINUE_WATCHING, SERIES_IN_PROGRESS, FAVORITES, RECENTLY_ADDED,
-    MY_MOVIES, MY_SERIES, LIVE, RECENTLY_VIEWED,
+    MY_MOVIES, MY_SERIES, LIVE, RECENTLY_VIEWED, PLATFORMS,
+
+    /** Rangées des pages plateforme / catalogue complet. */
+    GENRE, ON_PLATFORM,
 }
 
 sealed interface HomeTile {
@@ -27,9 +30,25 @@ sealed interface HomeTile {
     data class Live(val channel: Channel) : HomeTile {
         override val key: String get() = channel.id.value
     }
+
+    /** Carte plateforme ; `platform == null` = carte AURA (catalogue complet). */
+    data class PlatformEntry(
+        val platform: Platform?,
+        /** Image de fond quand la carte est focalisée (titre le plus récent de la plateforme). */
+        val cover: ImageRef? = null,
+        val count: Int = 0,
+    ) : HomeTile {
+        override val key: String get() = "platform:${platform?.id ?: "aura"}"
+    }
 }
 
-data class HomeSection(val kind: HomeSectionKind, val title: String, val tiles: List<HomeTile>)
+data class HomeSection(
+    val kind: HomeSectionKind,
+    val title: String,
+    val tiles: List<HomeTile>,
+    /** Identifiant unique de la rangée (plusieurs rangées GENRE peuvent coexister). */
+    val id: String = kind.name,
+)
 
 data class HomeContent(
     val featured: List<MediaItem>,

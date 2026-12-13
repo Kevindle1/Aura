@@ -30,6 +30,9 @@ sealed interface MediaItem {
 
     /** Mention de source / licence à afficher (ex. CC-BY, attribution TMDb). */
     val attribution: String?
+
+    /** Plateformes sur lesquelles le titre est disponible (source : TMDb / JustWatch à l'étape 3). */
+    val platforms: List<Platform>
 }
 
 data class Movie(
@@ -47,6 +50,7 @@ data class Movie(
     val subtitleLanguages: List<String> = emptyList(),
     val quality: String? = null,
     override val attribution: String? = null,
+    override val platforms: List<Platform> = emptyList(),
 ) : MediaItem
 
 data class Series(
@@ -62,6 +66,7 @@ data class Series(
     override val backdrop: ImageRef?,
     val seasons: List<Season>,
     override val attribution: String? = null,
+    override val platforms: List<Platform> = emptyList(),
 ) : MediaItem {
     val episodeCount: Int get() = seasons.sumOf { it.episodes.size }
 }

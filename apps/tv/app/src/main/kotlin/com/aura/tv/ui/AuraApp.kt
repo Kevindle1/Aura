@@ -22,6 +22,8 @@ import com.aura.tv.AppContainer
 import com.aura.tv.designsystem.AuraColors
 import com.aura.tv.designsystem.AuraMotion
 import com.aura.tv.model.MediaId
+import com.aura.tv.model.Platform
+import com.aura.tv.ui.platform.PlatformScreen
 import com.aura.tv.ui.detail.MovieDetailScreen
 import com.aura.tv.ui.detail.SeriesDetailScreen
 import com.aura.tv.ui.player.PlayerScreen
@@ -35,6 +37,10 @@ object Routes {
     const val MOVIE = "movie/{id}"
     const val SERIES = "series/{id}"
     const val PLAYER = "player/{id}?resume={resume}"
+    const val PLATFORM = "platform/{id}"
+
+    /** `null` = catalogue complet AURA. */
+    fun platform(platform: Platform?) = "platform/${platform?.id ?: "aura"}"
 
     fun movie(id: MediaId) = "movie/${id.value}"
     fun series(id: MediaId) = "series/${id.value}"
@@ -47,6 +53,7 @@ class AuraNavigator(
     val openSeries: (MediaId) -> Unit,
     val play: (MediaId, resume: Boolean) -> Unit,
     val back: () -> Unit,
+    val openPlatform: (Platform?) -> Unit = {},
 )
 
 @Composable
@@ -57,6 +64,7 @@ fun AuraApp(container: AppContainer) {
         openSeries = { nav.navigate(Routes.series(it)) },
         play = { id, resume -> nav.navigate(Routes.player(id, resume)) },
         back = { nav.popBackStack() },
+        openPlatform = { nav.navigate(Routes.platform(it)) },
     )
     val fade = tween<Float>(AuraMotion.StandardMillis)
     // Horloge partagée (EPG, progression du direct) rafraîchie toutes les 30 s.
@@ -83,6 +91,9 @@ fun AuraApp(container: AppContainer) {
             composable(Routes.SERIES) { entry ->
                 SeriesDetailScreen(MediaId(entry.arguments?.getString("id").orEmpty()), navigator)
             }
+            composable(Routes.PLATFORM) { entry ->
+                PlatformScreen(Platform.fromId(entry.arguments?.getString("id").orEmpty()), navigator)
+            }
             composable(
                 Routes.PLAYER,
                 arguments = listOf(navArgument("resume") { type = NavType.BoolType; defaultValue = false }),
@@ -91,6 +102,10 @@ fun AuraApp(container: AppContainer) {
                     id = MediaId(entry.arguments?.getString("id").orEmpty()),
                     resume = entry.arguments?.getBoolean("resume") ?: false,
                     onExit = navigator.back,
+                    onOpenPlatform = { platform ->
+                        nav.popBackStack()
+                        navigator.openPlatform(platform)
+                    },
                 )
             }
         }

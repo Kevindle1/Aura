@@ -17,7 +17,7 @@ Les jetons `core/designsystem/.../AuraTokens.kt` sont **générés** depuis `pac
 
 | Variante | Contenu | Identifiant |
 |---|---|---|
-| `demo` | Catalogue de démonstration **marqué « DÉMO »** à l'écran : films ouverts Blender (CC-BY), chaînes et grille **fictives**, un flux de démonstration (Big Buck Bunny). | `com.aura.tv.demo` |
+| `demo` | Catalogue de démonstration **marqué « DÉMO »** à l'écran : films ouverts Blender (CC-BY) avec plateformes **fictives**, vrais noms et numéros de chaînes (plan Freebox) avec grille de programmes **fictive**, un flux de démonstration (Big Buck Bunny). | `com.aura.tv.demo` |
 | `prod` | **Aucun contenu fictif** : états vides tant qu'aucune source n'est configurée (étape 3). | `com.aura.tv` |
 
 ## Prérequis
@@ -67,3 +67,7 @@ téléviseur réel** : lisibilité à 3 m, fluidité, comportement de la téléc
 | Lecteur : ◀ ▶ | −10 s / +10 s (barre de progression) |
 | Lecteur : ▼ | Boutons (pause, audio et sous-titres) |
 | Touches média | Lecture, pause, avance, retour rapides |
+| Direct (liste) : 0–9 | Numéro de chaîne (validation après 1,5 s ou OK) ; 63 → Netflix, 64 → Prime Video… ; 100, 200… → univers |
+| Direct (lecteur) : ▲ ▼ ou CH+ CH− | Chaîne suivante / précédente, avec bandeau d'infos |
+| Direct (lecteur) : 0–9 | Numéro de chaîne |
+| Direct (lecteur) : OK | Bandeau, puis audio et sous-titres |

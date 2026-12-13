@@ -8,6 +8,7 @@ import coil3.memory.MemoryCache
 import coil3.request.crossfade
 import com.aura.tv.data.CatalogFactory
 import com.aura.tv.model.CatalogRepository
+import com.aura.tv.model.ChannelPlan
 import com.aura.tv.model.FavoritesRepository
 import com.aura.tv.model.ProgressRepository
 
@@ -19,7 +20,10 @@ class AppContainer(
     val catalog: CatalogRepository,
     val progress: ProgressRepository,
     val favorites: FavoritesRepository,
-)
+) {
+    /** Numérotation des chaînes (plan Freebox officiel embarqué) : saisie d'un numéro à la télécommande. */
+    val channelPlan: ChannelPlan by lazy { ChannelPlan.free() }
+}
 
 class AuraApplication : Application(), SingletonImageLoader.Factory {
 

@@ -26,6 +26,7 @@ class RecordingNavigator {
         openSeries = { events += "series:${it.value}" },
         play = { id, resume -> events += "play:${id.value}:$resume" },
         back = { events += "back" },
+        openPlatform = { events += "platform:${it?.id ?: "aura"}" },
     )
 }
 

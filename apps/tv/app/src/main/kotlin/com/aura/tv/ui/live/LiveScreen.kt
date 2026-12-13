@@ -17,6 +17,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import com.aura.tv.designsystem.components.AuraChip
+import com.aura.tv.model.NumberTarget
+import com.aura.tv.model.preview
+import com.aura.tv.model.resolve
+import com.aura.tv.ui.common.tryRequestFocus
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -69,28 +82,87 @@ fun LiveScreen(navigator: AuraNavigator) {
 
 @Composable
 fun LiveContent(channels: List<Channel>, navigator: AuraNavigator) {
-    var selected by remember { mutableStateOf(channels.first()) }
+    val plan = LocalAppContainer.current.channelPlan
+    val sorted = remember(channels) { channels.sortedBy { it.number } }
+    var selected by remember { mutableStateOf(sorted.first()) }
     val entry = rememberEntryFocus("live", LocalAllowFocusGrab.current)
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var focusKey by remember { mutableStateOf<String?>(null) }
+    // Univers dans l'ordre des numéros (TNT 1, Cinéma / Séries 100, Sport 200…).
+    val universeStarts = remember(plan) { plan.universes.associate { it.label to it.firstNumber } }
+    val universes = remember(sorted) { sorted.distinctBy { it.category }.map { it.category to it } }
 
-    Row(Modifier.fillMaxSize().padding(top = TopBarHeight + 12.dp)) {
-        LazyColumn(
-            modifier = Modifier.width(400.dp).fillMaxHeight().focusRestorer().testTag("channelList"),
-            contentPadding = PaddingValues(start = AuraTvMetrics.SafeHorizontal, end = 12.dp, top = 8.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            items(channels, key = { it.id.value }) { channel ->
-                ChannelRow(
-                    channel = channel,
-                    onClick = { navigator.play(channel.id, false) },
-                    modifier = with(entry) {
-                        (if (channel == channels.first()) Modifier.focusRequester(entry.default) else Modifier)
-                            .remembered(channel.id.value)
-                            .onFocusChanged { if (it.hasFocus) selected = channel }
-                    },
-                )
+    fun jumpTo(channel: Channel) {
+        val index = sorted.indexOf(channel).coerceAtLeast(0)
+        scope.launch {
+            listState.scrollToItem(index)
+            focusKey = channel.id.value
+        }
+    }
+
+    val numbers = rememberNumberEntry { number ->
+        when (val target = plan.resolve(number, sorted)) {
+            is NumberTarget.Tune -> navigator.play(target.channel.id, false)
+            is NumberTarget.OpenPlatform -> navigator.openPlatform(target.platform)
+            is NumberTarget.Universe -> target.firstChannel?.let(::jumpTo)
+            NumberTarget.Nothing -> Unit
+        }
+    }
+
+    Box(Modifier.fillMaxSize().onPreviewKeyEvent { numbers.onKey(it) }) {
+        Column(Modifier.fillMaxSize().padding(top = TopBarHeight + 8.dp)) {
+            LazyRow(
+                modifier = Modifier.focusRestorer().testTag("universes"),
+                contentPadding = PaddingValues(horizontal = AuraTvMetrics.SafeHorizontal),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(universes, key = { it.first }) { (label, first) ->
+                    AuraChip(
+                        text = "${universeStarts[label] ?: first.number}  $label",
+                        selected = selected.category == label,
+                        onClick = { jumpTo(first) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.width(420.dp).fillMaxHeight().focusRestorer().testTag("channelList"),
+                    contentPadding = PaddingValues(start = AuraTvMetrics.SafeHorizontal, end = 12.dp, top = 4.dp, bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(sorted, key = { it.id.value }) { channel ->
+                        val requester = remember { FocusRequester() }
+                        LaunchedEffect(focusKey) {
+                            if (focusKey == channel.id.value) {
+                                withFrameNanos { }
+                                requester.tryRequestFocus()
+                                focusKey = null
+                            }
+                        }
+                        ChannelRow(
+                            channel = channel,
+                            onClick = { navigator.play(channel.id, false) },
+                            modifier = with(entry) {
+                                (if (channel == sorted.first()) Modifier.focusRequester(entry.default) else Modifier)
+                                    .focusRequester(requester)
+                                    .remembered(channel.id.value)
+                                    .onFocusChanged { if (it.hasFocus) selected = channel }
+                                    .testTag("channel_${channel.number}")
+                            },
+                        )
+                    }
+                }
+                ProgramPanel(selected, Modifier.weight(1f).padding(start = 24.dp, end = AuraTvMetrics.SafeHorizontal, top = 4.dp))
             }
         }
-        ProgramPanel(selected, Modifier.weight(1f).padding(start = 24.dp, end = AuraTvMetrics.SafeHorizontal, top = 8.dp))
+        NumberEntryOverlay(
+            state = numbers,
+            preview = { plan.preview(it, sorted) },
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = TopBarHeight + 72.dp, end = AuraTvMetrics.SafeHorizontal + 12.dp),
+        )
     }
 }
 
@@ -107,7 +179,7 @@ private fun ChannelLogo(channel: Channel, size: androidx.compose.ui.unit.Dp) {
             Text(
                 channel.name.split(' ').take(2).joinToString("") { it.take(1) }.uppercase(),
                 style = AuraTheme.type.label,
-                color = LocalContentColor.current,
+                color = AuraColors.OnSurface,
             )
         }
     }
@@ -132,10 +204,12 @@ private fun ChannelRow(channel: Channel, onClick: () -> Unit, modifier: Modifier
         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 channel.number.toString(),
-                style = AuraTheme.type.label,
-                color = LocalContentColor.current.copy(alpha = 0.6f),
-                modifier = Modifier.width(28.dp),
+                style = AuraTheme.type.label.copy(fontSize = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                color = LocalContentColor.current.copy(alpha = 0.85f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                modifier = Modifier.width(48.dp),
             )
+            Spacer(Modifier.width(12.dp))
             ChannelLogo(channel, 40.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {

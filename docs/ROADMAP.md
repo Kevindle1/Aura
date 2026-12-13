@@ -36,4 +36,10 @@ L'étape 1a (maquettes HTML) a été sautée à votre demande : la DA est évalu
 | Lecteur Media3 (contrôles, ±10 s, pistes audio/sous-titres, format) | Implémentée | Capture 08 (contrôles seulement) ; **lecture réelle non vérifiée** |
 | Sauvegarde de la progression (toutes les 10 s + à la sortie) | Implémentée | Règle de fusion testée ; persistance en mémoire uniquement |
 | Variante `prod` sans contenu fictif (états vides) | Testée | Capture 09, `assembleProdRelease` |
+| Rangée « Plateformes » à l'accueil + carte AURA (catalogue complet) | Testée | Capture 10, test de navigation |
+| Pages plateforme aux couleurs de la plateforme ; catalogue complet | Testée | Captures 11–13, tests du modèle |
+| Filtre par plateforme dans Films / Séries | Implémentée | Capture 14 |
+| Numérotation Freebox officielle (763 numéros, univers 100/200/…) | Testée | `ChannelPlanTest` |
+| Direct : saisie du numéro, univers, 63 → Netflix | Testée | Capture 15, test de navigation |
+| Lecteur direct : zapping ▲▼ / CH±, bandeau d'infos | Implémentée | Capture 16 (bandeau seul) ; zapping non testé sur appareil |
 | Tout ce qui précède sur la Philips | **Prévue** | Installation adb à faire |

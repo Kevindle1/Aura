@@ -1,0 +1,765 @@
+# Numérotation Freebox TV — source : plan des chaînes officiel Free du 8 décembre 2026
+# numero	nom	univers	type	plateforme
+1	TF1	TNT	channel	
+2	France 2	TNT	channel	
+3	France 3	TNT	channel	
+4	France 4	TNT	channel	
+5	France 5	TNT	channel	
+6	M6	TNT	channel	
+7	Arte	TNT	channel	
+8	La Chaîne Parlementaire	TNT	channel	
+9	W9	TNT	channel	
+10	TMC	TNT	channel	
+11	TFX	TNT	channel	
+12	Gulli	TNT	channel	
+13	BFM TV	TNT	channel	
+14	CNews	TNT	channel	
+15	LCI	TNT	channel	
+16	franceinfo	TNT	channel	
+17	CStar	TNT	channel	
+18	T18	TNT	channel	
+19	NOVO19	TNT	channel	
+20	TF1 Séries Films	TNT	channel	
+21	La chaîne L'Equipe	TNT	channel	
+22	6ter	TNT	channel	
+23	RMC Story	TNT	channel	
+24	RMC Découverte	TNT	channel	
+25	RMC Life	TNT	channel	
+26	Guide des chaînes	TNT	guide	
+27	TV5 Monde	Généralistes	channel	
+28	Paris Première	Généralistes	channel	
+29	RTL9	Généralistes	channel	
+30	Mosaïque chaînes locales	Généralistes	mosaic	
+31	RMC Sport 1	Premium	channel	
+32	Free TV la chaîne	Premium	channel	
+33	Free Ciné	Premium	channel	
+34	HBO Max	Premium	channel	
+35	Eurosport 1	Premium	channel	
+36	beIN SPORTS 1	Premium	channel	
+37	beIN SPORTS 2	Premium	channel	
+38	beIN SPORTS 3	Premium	channel	
+39	Ligue 1+	Premium	channel	
+40	CANAL+	Premium	channel	
+41	Application CANAL+	Premium	app	canal
+42	CANAL+Sport 360	Premium	channel	
+43	CANAL+Foot	Premium	channel	
+44	CANAL+Sport	Premium	channel	
+45	CANAL+Box Office	Premium	channel	
+46	CANAL+Grand Ecran	Premium	channel	
+47	CANAL+Cinéma(s)	Premium	channel	
+48	CANAL+Docs	Premium	channel	
+49	CANAL+kids	Premium	channel	
+50	Disney Channel	Premium	channel	
+51	Boomerang	Premium	channel	
+52	AB1	Premium	channel	
+53	Téva	Premium	channel	
+54	TV Breizh	Premium	channel	
+55	TLC	Premium	channel	
+56	National Geographic	Premium	channel	
+60	Mosaïque VOD	Vidéo à la demande	mosaic	
+61	Free Ciné	Vidéo à la demande	app	
+62	L'Aktu Free	Vidéo à la demande	app	
+63	Netflix	Vidéo à la demande	app	netflix
+64	Prime Video	Vidéo à la demande	app	prime
+65	Disney+	Vidéo à la demande	app	disney
+66	HBO Max	Vidéo à la demande	app	hbomax
+67	Paramount+	Vidéo à la demande	app	paramount
+68	Apple TV	Vidéo à la demande	app	appletv
+69	YouTube	Vidéo à la demande	app	
+71	Sooner	Vidéo à la demande	app	
+72	INA Madelen	Vidéo à la demande	app	
+73	Shadowz	Vidéo à la demande	app	
+75	Insomnia	Vidéo à la demande	app	
+76	Benshi	Vidéo à la demande	app	
+77	Equilibre Fitness	Vidéo à la demande	app	
+78	Blackpills	Vidéo à la demande	app	
+79	LoveMarcel	Vidéo à la demande	app	
+80	Kitchen Mania	Vidéo à la demande	app	
+81	Society+	Vidéo à la demande	app	
+82	Explore	Vidéo à la demande	app	
+83	Zone 300	Vidéo à la demande	app	
+86	Outbuster	Vidéo à la demande	app	
+87	Uptrack	Vidéo à la demande	app	
+90	CANAL VOD	Vidéo à la demande	app	
+91	Sooner VOD	Vidéo à la demande	app	
+92	ARTE VOD	Vidéo à la demande	app	
+100	Mosaïque Cinéma / Séries	Cinéma / Séries	mosaic	
+101	Free TV la chaîne	Cinéma / Séries	channel	
+103	Box Office Action	Cinéma / Séries	channel	
+104	Box Office Drama	Cinéma / Séries	channel	
+105	Box Office Thriller	Cinéma / Séries	channel	
+109	Rakuten TV Top Films	Cinéma / Séries	channel	
+110	Rakuten TV Action	Cinéma / Séries	channel	
+111	Rakuten TV Comédies	Cinéma / Séries	channel	
+112	Rakuten TV Romance	Cinéma / Séries	channel	
+113	Rakuten TV Crime	Cinéma / Séries	channel	
+116	ShadowzTV	Cinéma / Séries	channel	
+117	Ciné Gay	Cinéma / Séries	channel	
+118	docs & enquêtes by Society+	Cinéma / Séries	channel	
+121	Top Sci-Fi	Cinéma / Séries	channel	
+136	AB1	Cinéma / Séries	channel	
+147	13ème Rue	Cinéma / Séries	channel	
+148	SciFi	Cinéma / Séries	channel	
+149	Polar+	Cinéma / Séries	channel	
+150	Novelas+	Cinéma / Séries	channel	
+151	TV Breizh	Cinéma / Séries	channel	
+152	serieclub	Cinéma / Séries	channel	
+153	Mangas	Cinéma / Séries	channel	
+157	CANAL+Box Office	Cinéma / Séries	channel	
+158	CANAL+Grand Ecran	Cinéma / Séries	channel	
+159	CANAL+Cinéma(s)	Cinéma / Séries	channel	
+160	CANAL+Docs	Cinéma / Séries	channel	
+162	OCS	Cinéma / Séries	channel	
+163	CINÉ+ frisson	Cinéma / Séries	channel	
+164	CINÉ+ émotion	Cinéma / Séries	channel	
+165	CINÉ+ family	Cinéma / Séries	channel	
+166	CINÉ+ festival	Cinéma / Séries	channel	
+167	CINÉ+ classic	Cinéma / Séries	channel	
+169	TCM Cinéma	Cinéma / Séries	channel	
+170	Warner TV	Cinéma / Séries	channel	
+171	Warner TV Next	Cinéma / Séries	channel	
+172	[adult swim]	Cinéma / Séries	channel	
+174	Action	Cinéma / Séries	channel	
+175	Drive-in Movie Channel	Cinéma / Séries	channel	
+176	FilmBox+ Festival	Cinéma / Séries	channel	
+177	Eurochannel	Cinéma / Séries	channel	
+179	Scream'IN+	Cinéma / Séries	channel	
+180	Emotion'L+	Cinéma / Séries	channel	
+181	Ciné Nanar+	Cinéma / Séries	channel	
+182	Ciné Western+	Cinéma / Séries	channel	
+183	Fréquence Novelas+	Cinéma / Séries	channel	
+185	DocuBox	Cinéma / Séries	channel	
+200	Mosaïque Sport	Sport	mosaic	
+201	Equidia	Sport	channel	
+202	Sport en France	Sport	channel	
+203	Journal du Golf	Sport	channel	
+204	After Foot TV	Sport	channel	
+205	Winamax TV Sport	Sport	channel	
+206	Winamax TV Poker	Sport	channel	
+207	Zack Nani Foot	Sport	channel	
+228	RMC Sport Access	Sport	channel	
+229	W-Sport	Sport	channel	
+230	Automoto	Sport	channel	
+231	SO FOOT+	Sport	channel	
+237	Eurosport 1	Sport	channel	
+238	Infosport+	Sport	channel	
+240	CANAL+Sport 360	Sport	channel	
+241	CANAL+Foot	Sport	channel	
+242	CANAL+Sport	Sport	channel	
+245	beIN SPORTS 1	Sport	channel	
+246	beIN SPORTS 2	Sport	channel	
+247	beIN SPORTS 3	Sport	channel	
+248	beIN SPORTS MAX 4	Sport	channel	
+249	beIN SPORTS MAX 5	Sport	channel	
+250	beIN SPORTS MAX 6	Sport	channel	
+251	beIN SPORTS MAX 7	Sport	channel	
+252	beIN SPORTS MAX 8	Sport	channel	
+253	beIN SPORTS MAX 9	Sport	channel	
+254	beIN SPORTS MAX 10	Sport	channel	
+255	Ligue 1+	Sport	channel	
+256	Ligue 1+ 2	Sport	channel	
+257	Ligue 1+ 3	Sport	channel	
+258	Ligue 1+ 4	Sport	channel	
+259	Ligue 1+ 5	Sport	channel	
+260	Ligue 1+ 6	Sport	channel	
+261	Ligue 1+ 7	Sport	channel	
+262	Ligue 1+ 8	Sport	channel	
+263	Ligue 1+ 9	Sport	channel	
+264	Ligue 1+ 10	Sport	channel	
+265	RMC Sport 1	Sport	channel	
+266	RMC Sport Live 2	Sport	channel	
+267	RMC Sport Live 3	Sport	channel	
+268	RMC Sport Live 4	Sport	channel	
+273	OLPLAY	Sport	channel	
+274	Lutte TV	Sport	channel	
+275	Fuel TV	Sport	channel	
+276	Horse TV	Sport	channel	
+277	eClutch Live	Sport	channel	
+278	Motorvision	Sport	channel	
+279	Nautical Channel	Sport	channel	
+280	Padel Time TV	Sport	channel	
+281	Fight Nation	Sport	channel	
+288	FightBox	Sport	channel	
+289	FastnFunBox	Sport	channel	
+291	Cheval TV	Sport	channel	
+300	Mosaïque Jeunesse	Jeunesse	mosaic	
+330	Nickelodeon Junior	Jeunesse	channel	
+334	NickToons	Jeunesse	channel	
+335	Boomerang	Jeunesse	channel	
+336	Boomerang +1	Jeunesse	channel	
+337	Disney Channel	Jeunesse	channel	
+341	Nickelodeon	Jeunesse	channel	
+342	Nickelodeon +1	Jeunesse	channel	
+368	Piwi+	Jeunesse	channel	
+369	Tiji	Jeunesse	channel	
+370	Télétoon+	Jeunesse	channel	
+371	Télétoon+1	Jeunesse	channel	
+372	Canal J	Jeunesse	channel	
+373	DreamWorks	Jeunesse	channel	
+374	Cartoonito	Jeunesse	channel	
+375	TV Pitchoun	Jeunesse	channel	
+376	Pitchoun Kids Music	Jeunesse	channel	
+377	ducktv	Jeunesse	channel	
+380	CANAL+kids	Jeunesse	channel	
+382	Cartoon Network	Jeunesse	channel	
+400	Mosaïque Divertissement	Divertissement	mosaic	
+401	Le Meilleur d'Arthur	Divertissement	channel	
+405	Le Meilleur de la Téléréalité	Divertissement	channel	
+406	Les Anges	Divertissement	channel	
+407	Le Meilleur des Jeux TV	Divertissement	channel	
+408	Les Z'amours	Divertissement	channel	
+409	Qui Veut Gagner Des Millions	Divertissement	channel	
+414	Crime Enquêtes Faits Divers	Divertissement	channel	
+417	Mission Intervention	Divertissement	channel	
+421	Enquêtes de Choc	Divertissement	channel	
+422	Homicide	Divertissement	channel	
+423	Y'a que la vérité qui compte	Divertissement	channel	
+427	RMC Alerte Secours	Divertissement	channel	
+428	RMC Mecanic	Divertissement	channel	
+429	RMC Mystère	Divertissement	channel	
+430	RMC WOW	Divertissement	channel	
+431	Tech & Co	Divertissement	channel	
+432	J'irai Dormir Chez Vous TV	Divertissement	channel	
+436	Auto Plus TV	Divertissement	channel	
+437	Marmiton TV	Divertissement	channel	
+438	Doctissimo TV	Divertissement	channel	
+439	Maison & Travaux TV	Divertissement	channel	
+448	Love Crime & History	Divertissement	channel	
+449	Voyages & Saveurs	Divertissement	channel	
+450	Cap Terre	Divertissement	channel	
+472	TravelXP	Divertissement	channel	
+473	Opsis TV	Divertissement	channel	
+475	100% Comedy	Divertissement	channel	
+476	Imearth	Divertissement	channel	
+477	Fashion TV Secrets	Divertissement	channel	
+478	Mieux TV	Divertissement	channel	
+479	Sqool TV	Divertissement	channel	
+480	EMCI TV	Divertissement	channel	
+481	EVTV	Divertissement	channel	
+482	KTO	Divertissement	channel	
+483	Chrétiens TV	Divertissement	channel	
+484	God TV	Divertissement	channel	
+511	Museum TV	Divertissement	channel	
+512	Museum TV 4K	Divertissement	channel	
+513	MyZen TV	Divertissement	channel	
+514	MyZen Nature	Divertissement	channel	
+515	Dog & Cat TV	Divertissement	channel	
+518	MTV	Divertissement	channel	
+519	Astro Center TV	Divertissement	channel	
+520	National Geographic	Divertissement	channel	
+521	Souvenirs from Earth	Divertissement	channel	
+522	Fashion TV	Divertissement	channel	
+523	Luxe.TV	Divertissement	channel	
+524	Men's Up TV	Divertissement	channel	
+525	Lucky Jack	Divertissement	channel	
+526	Demain TV	Divertissement	channel	
+527	GONG	Divertissement	channel	
+529	MGG TV	Divertissement	channel	
+530	Comedy Central	Divertissement	channel	
+531	TLC	Divertissement	channel	
+532	Vasco	Divertissement	channel	
+533	Trotters TV	Divertissement	channel	
+534	Sophia TV	Divertissement	channel	
+540	Gym Direct	Divertissement	channel	
+541	Les Animaux de la 8	Divertissement	channel	
+542	Clique	Divertissement	channel	
+543	Groland	Divertissement	channel	
+544	Les Deschiens	Divertissement	channel	
+545	Les interviews de Raphaël Mezrahi	Divertissement	channel	
+546	Planète+	Divertissement	channel	
+547	Planète+ Aventure	Divertissement	channel	
+548	Planète+ Crime	Divertissement	channel	
+549	Comédie+	Divertissement	channel	
+551	Histoire TV	Divertissement	channel	
+552	Ushuaïa TV	Divertissement	channel	
+553	Toute l'Histoire	Divertissement	channel	
+554	Bravo	Divertissement	channel	
+555	Love Nature	Divertissement	channel	
+556	Discovery Channel	Divertissement	channel	
+557	Discovery Investigation	Divertissement	channel	
+559	Crime District	Divertissement	channel	
+560	Science & Vie TV	Divertissement	channel	
+561	Chasse & Pêche	Divertissement	channel	
+562	Trek	Divertissement	channel	
+563	Animaux	Divertissement	channel	
+564	Seasons	Divertissement	channel	
+567	TRACE Sport Stars	Divertissement	channel	
+568	Gametoon	Divertissement	channel	
+569	GONG MAX	Divertissement	channel	
+571	English Club TV	Divertissement	channel	
+572	LangLab	Divertissement	channel	
+573	LingoToons	Divertissement	channel	
+574	TinyTeen	Divertissement	channel	
+576	Travel Channel	Divertissement	channel	
+600	Mosaïque Informations	Informations	mosaic	
+601	BFM 2	Informations	channel	
+602	BFM Business	Informations	channel	
+603	BFMTV Grands Reportages	Informations	channel	
+604	RMC Talk Info	Informations	channel	
+605	Europe 1	Informations	channel	
+606	CNews Prime	Informations	channel	
+607	B Smart	Informations	channel	
+608	Le Média TV	Informations	channel	
+609	Le Figaro TV	Informations	channel	
+614	La Chaîne Météo	Informations	channel	
+625	BFM Alsace	Informations	channel	
+626	BFM DICI Alpes du Sud	Informations	channel	
+627	BFM DICI Haute Provence	Informations	channel	
+628	BFM Grand Lille	Informations	channel	
+629	BFM Grand Littoral	Informations	channel	
+630	BFM Lyon	Informations	channel	
+631	BFM Marseille Provence	Informations	channel	
+632	BFM Nice Côte d'Azur	Informations	channel	
+633	BFM Normandie	Informations	channel	
+634	BFM Toulon Var	Informations	channel	
+650	France 24	Informations	channel	
+651	France 24 Arab	Informations	channel	
+652	France 24 English	Informations	channel	
+653	France 24 Español	Informations	channel	
+657	Euronews	Informations	channel	
+658	Euronews International	Informations	channel	
+667	BBC News	Informations	channel	
+668	CNN International	Informations	channel	
+669	Al Jazeera International	Informations	channel	
+670	Sky News International	Informations	channel	
+671	Bloomberg TV	Informations	channel	
+672	CNBC	Informations	channel	
+673	i24 News	Informations	channel	
+674	NHK World-Japan	Informations	channel	
+675	Africa 24	Informations	channel	
+676	Global Africa Telesud	Informations	channel	
+680	Fox News	Informations	channel	
+681	Newsmax	Informations	channel	
+683	Now News Global	Informations	channel	
+684	Now News Arabic	Informations	channel	
+700	Mosaïque Musique	Musique	mosaic	
+701	NRJ Hits	Musique	channel	
+702	Nostalgie Tubes	Musique	channel	
+706	NRJ Cozy	Musique	channel	
+707	NRJ City Zen	Musique	channel	
+708	NRJ Escape	Musique	channel	
+709	NRJ Waves	Musique	channel	
+710	NRJ Underwater	Musique	channel	
+711	NRJ Rain Lover	Musique	channel	
+723	Vibes TV	Musique	channel	
+724	Clubbing TV	Musique	channel	
+725	Madras FM TV	Musique	channel	
+726	Music Box Classic	Musique	channel	
+739	RFM TV	Musique	channel	
+741	MCM TOP	Musique	channel	
+742	M6 Music	Musique	channel	
+743	Europe 2 Pop TV	Musique	channel	
+745	TRACE Urban	Musique	channel	
+747	Mezzo	Musique	channel	
+748	Mezzo Live	Musique	channel	
+750	TRACE Ayiti	Musique	channel	
+751	TRACE Gospel	Musique	channel	
+752	TRACE Toca	Musique	channel	
+753	TRACE Africa	Musique	channel	
+754	TRACE Caribbean	Musique	channel	
+755	TRACE Latina	Musique	channel	
+756	TRACE Kitoko	Musique	channel	
+757	TRACE Vanilla	Musique	channel	
+758	TRACE Teranga	Musique	channel	
+762	Music Box Hits	Musique	channel	
+763	Music Box Dance	Musique	channel	
+764	Music Box Sexy	Musique	channel	
+765	Music Box 80s	Musique	channel	
+766	Music Box 90s	Musique	channel	
+767	Music Box 00s	Musique	channel	
+771	Stingray iConcerts	Musique	channel	
+772	Stingray iConcerts HD	Musique	channel	
+773	Stingray Classica	Musique	channel	
+774	Stingray DJAZZ	Musique	channel	
+775	C Music	Musique	channel	
+776	Stingray Festival 4K	Musique	channel	
+778	BBlack Caribbean	Musique	channel	
+779	BBlack Africa	Musique	channel	
+781	Melody	Musique	channel	
+782	Melody d'Afrique	Musique	channel	
+784	360 TuneBox	Musique	channel	
+786	Generations TV	Musique	channel	
+900	Mosaïque Locales / Régionales	Locales / Régionales	mosaic	
+901	Mosaïque France 3	Locales / Régionales	mosaic	
+902	France 3 Alpes	Locales / Régionales	channel	
+903	France 3 Alsace	Locales / Régionales	channel	
+904	France 3 Aquitaine	Locales / Régionales	channel	
+905	France 3 Auvergne	Locales / Régionales	channel	
+906	France 3 Basse-Normandie	Locales / Régionales	channel	
+907	France 3 Bourgogne	Locales / Régionales	channel	
+908	France 3 Bretagne	Locales / Régionales	channel	
+909	France 3 Centre	Locales / Régionales	channel	
+910	France 3 Champagne-Ardenne	Locales / Régionales	channel	
+911	France 3 Corse	Locales / Régionales	channel	
+912	France 3 Côte-d'Azur	Locales / Régionales	channel	
+913	France 3 Franche-Comté	Locales / Régionales	channel	
+914	France 3 Haute-Normandie	Locales / Régionales	channel	
+915	France 3 Languedoc-Roussillon	Locales / Régionales	channel	
+916	France 3 Limousin	Locales / Régionales	channel	
+917	France 3 Lorraine	Locales / Régionales	channel	
+918	France 3 Midi-Pyrénées	Locales / Régionales	channel	
+919	France 3 NoA	Locales / Régionales	channel	
+920	France 3 Nord-Pas-de-Calais	Locales / Régionales	channel	
+921	France 3 Paris Ile-de-France	Locales / Régionales	channel	
+922	France 3 Pays-de-Loire	Locales / Régionales	channel	
+923	France 3 Picardie	Locales / Régionales	channel	
+924	France 3 Poitou-Charentes	Locales / Régionales	channel	
+925	France 3 Provence-Alpes-Côte d'Azur	Locales / Régionales	channel	
+926	France 3 Rhône-Alpes	Locales / Régionales	channel	
+927	France 3	Locales / Régionales	channel	
+928	MyTV Caraïbes	Locales / Régionales	channel	
+931	ASTV	Locales / Régionales	channel	
+932	La Chaîne 32	Locales / Régionales	channel	
+933	ILTV	Locales / Régionales	channel	
+934	MATÉLÉ	Locales / Régionales	channel	
+938	Le Figaro TV Île-de-France	Locales / Régionales	channel	
+939	Télé Bocal	Locales / Régionales	channel	
+940	TV78	Locales / Régionales	channel	
+941	Canal 31	Locales / Régionales	channel	
+943	Mosaik Cristal	Locales / Régionales	channel	
+944	Moselle TV	Locales / Régionales	channel	
+945	TV8 Moselle-Est	Locales / Régionales	channel	
+946	Vosges TV	Locales / Régionales	channel	
+947	Canal 32	Locales / Régionales	channel	
+948	Puissance Télévision	Locales / Régionales	channel	
+951	Val de Loire TV	Locales / Régionales	channel	
+952	BIP TV	Locales / Régionales	channel	
+954	Tébéo	Locales / Régionales	channel	
+955	TVR	Locales / Régionales	channel	
+956	Tébésud	Locales / Régionales	channel	
+958	LMtv Sarthe	Locales / Régionales	channel	
+959	Angers TV	Locales / Régionales	channel	
+960	TLC (Cholet)	Locales / Régionales	channel	
+961	Télénantes	Locales / Régionales	channel	
+962	TV Vendée	Locales / Régionales	channel	
+964	Brionnais TV	Locales / Régionales	channel	
+966	TL7	Locales / Régionales	channel	
+967	Lyon Capitale TV	Locales / Régionales	channel	
+968	TG+	Locales / Régionales	channel	
+969	Maurienne TV	Locales / Régionales	channel	
+970	8 Mont-Blanc	Locales / Régionales	channel	
+972	NA TV	Locales / Régionales	channel	
+973	7ALimoges	Locales / Régionales	channel	
+974	TV7	Locales / Régionales	channel	
+975	Kanaldude	Locales / Régionales	channel	
+976	TVPI	Locales / Régionales	channel	
+977	Bordo TV	Locales / Régionales	channel	
+981	TéléPaese	Locales / Régionales	channel	
+983	Alpe d'Huez TV	Locales / Régionales	channel	
+984	Maritima TV	Locales / Régionales	channel	
+985	Cannes Lérins TV	Locales / Régionales	channel	
+986	TVMonaco	Locales / Régionales	channel	
+988	Télé Antilles	Locales / Régionales	channel	
+989	Tahiti Nui	Locales / Régionales	channel	
+990	Canal 10 Guadeloupe	Locales / Régionales	channel	
+991	ETV Guadeloupe	Locales / Régionales	channel	
+992	Fusion TV	Locales / Régionales	channel	
+993	Zitata	Locales / Régionales	channel	
+994	Zouk TV	Locales / Régionales	channel	
+995	KTV Guyane	Locales / Régionales	channel	
+996	Télé Kréol	Locales / Régionales	channel	
+1011	AL 24 News	Étrangères	channel	
+1012	Al Magharibia	Étrangères	channel	
+1013	Beur TV	Étrangères	channel	
+1014	One TV	Étrangères	channel	
+1015	TV2 Algérie	Étrangères	channel	
+1016	TV3 Algérie	Étrangères	channel	
+1017	TV4 Algérie	Étrangères	channel	
+1018	TV5 Algérie	Étrangères	channel	
+1029	Echorouk News	Étrangères	channel	
+1030	Echorouk TV	Étrangères	channel	
+1031	El Bilad	Étrangères	channel	
+1032	Samira TV	Étrangères	channel	
+1034	Bahia TV	Étrangères	channel	
+1035	Ennahar TV	Étrangères	channel	
+1036	Watania 2	Étrangères	channel	
+1037	Watania Djazairia	Étrangères	channel	
+1039	Berbère TV	Étrangères	channel	
+1040	Berbère Jeunesse	Étrangères	channel	
+1041	Berbère Music	Étrangères	channel	
+1065	Al Aoula International	Étrangères	channel	
+1066	MEDI1TV	Étrangères	channel	
+1067	Canal Atlas	Étrangères	channel	
+1068	Arryadia	Étrangères	channel	
+1069	Athaqafia	Étrangères	channel	
+1070	Assadissa	Étrangères	channel	
+1071	Tamazight TV	Étrangères	channel	
+1072	Laâyoune TV	Étrangères	channel	
+1073	Al Magharibia	Étrangères	channel	
+1084	2M Maroc	Étrangères	channel	
+1085	Chada TV	Étrangères	channel	
+1087	Télé Maroc	Étrangères	channel	
+1098	Television Tunisienne 1	Étrangères	channel	
+1106	Diwan Sport 1	Étrangères	channel	
+1107	Diwan Sport 2	Étrangères	channel	
+1108	Diwan Sport 3	Étrangères	channel	
+1109	El Hiwar Ettounsi	Étrangères	channel	
+1110	Attessia TV	Étrangères	channel	
+1111	Hannibal TV	Étrangères	channel	
+1112	Carthage +	Étrangères	channel	
+1113	Telvza TV	Étrangères	channel	
+1115	Nessma	Étrangères	channel	
+1117	Al Insen	Étrangères	channel	
+1128	Rotana Comedy	Étrangères	channel	
+1129	ART Aflam 1	Étrangères	channel	
+1130	ART Hekayat 1	Étrangères	channel	
+1131	ART Hekayat 2	Étrangères	channel	
+1132	DMC	Étrangères	channel	
+1133	DMC Drama	Étrangères	channel	
+1134	Mazzika	Étrangères	channel	
+1135	On Drama	Étrangères	channel	
+1136	ON TV	Étrangères	channel	
+1137	PNC Food	Étrangères	channel	
+1139	Al Nada	Étrangères	channel	
+1140	Al Nas	Étrangères	channel	
+1141	Al Rahma	Étrangères	channel	
+1142	Azhari TV	Étrangères	channel	
+1144	CTV	Étrangères	channel	
+1145	Sat 7 Arabic	Étrangères	channel	
+1152	Sudan TV	Étrangères	channel	
+1160	Reflet TV	Étrangères	channel	
+1161	SUD1ère	Étrangères	channel	
+1165	A+	Étrangères	channel	
+1166	Ivoire TV Music	Étrangères	channel	
+1167	LMTV	Étrangères	channel	
+1168	NCI	Étrangères	channel	
+1169	RTI 1	Étrangères	channel	
+1171	Nina Novelas	Étrangères	channel	
+1181	2STV	Étrangères	channel	
+1182	Pulaagu	Étrangères	channel	
+1183	RTS	Étrangères	channel	
+1184	Sen TV	Étrangères	channel	
+1185	Sunu Yeuf	Étrangères	channel	
+1186	TFM	Étrangères	channel	
+1194	DRTV	Étrangères	channel	
+1199	CDirect	Étrangères	channel	
+1200	Maboke TV	Étrangères	channel	
+1201	RTNC	Étrangères	channel	
+1202	Télé Congo	Étrangères	channel	
+1210	TM1 TV	Étrangères	channel	
+1214	Cherifla TV	Étrangères	channel	
+1215	Mandeka	Étrangères	channel	
+1216	ORTM	Étrangères	channel	
+1224	Canal 2 International	Étrangères	channel	
+1225	CRTV	Étrangères	channel	
+1226	Equinoxe TV	Étrangères	channel	
+1230	Espace TV	Étrangères	channel	
+1231	Kalac TV	Étrangères	channel	
+1232	La Guinée Fé	Étrangères	channel	
+1236	Gabon Télévision	Étrangères	channel	
+1237	RTG	Étrangères	channel	
+1241	Nollywood TV	Étrangères	channel	
+1242	Nollywood TV Epic	Étrangères	channel	
+1246	Bénin TV	Étrangères	channel	
+1250	RTB	Étrangères	channel	
+1254	TVT	Étrangères	channel	
+1258	ORTC	Étrangères	channel	
+1262	Novegasy	Étrangères	channel	
+1266	TVM	Étrangères	channel	
+1270	MBC Sat	Étrangères	channel	
+1280	BIM TV	Étrangères	channel	
+1281	NCA TV	Étrangères	channel	
+1283	Vox Africa	Étrangères	channel	
+1294	Al Rawda	Étrangères	channel	
+1295	Gulli Bil Arabi	Étrangères	channel	
+1296	Fix & Foxi	Étrangères	channel	
+1297	Africable	Étrangères	channel	
+1328	360	Étrangères	channel	
+1329	A Haber	Étrangères	channel	
+1330	Bloomberg HT	Étrangères	channel	
+1331	Haber Turk	Étrangères	channel	
+1332	Kanal 24	Étrangères	channel	
+1333	PowerTürk TV	Étrangères	channel	
+1334	Tele 1	Étrangères	channel	
+1335	TRT 1	Étrangères	channel	
+1336	TRT World	Étrangères	channel	
+1337	TV5 Turkey	Étrangères	channel	
+1338	Ulusal Kanal	Étrangères	channel	
+1348	TRT Int	Étrangères	channel	
+1349	TRT Cocuk	Étrangères	channel	
+1350	TRT Belgesel	Étrangères	channel	
+1351	Star TV	Étrangères	channel	
+1352	TV8 International	Étrangères	channel	
+1353	ATV Avrupa	Étrangères	channel	
+1354	Euro D	Étrangères	channel	
+1355	A2	Étrangères	channel	
+1356	Kanal 7 Avrupa	Étrangères	channel	
+1357	TGRT EU	Étrangères	channel	
+1358	ShowTürk	Étrangères	channel	
+1359	ShowMax	Étrangères	channel	
+1360	beIN Movies Turk	Étrangères	channel	
+1361	MovieSmart Türk	Étrangères	channel	
+1362	Dizi	Étrangères	channel	
+1363	A Spor	Étrangères	channel	
+1364	beIN Gurme	Étrangères	channel	
+1365	beIN Iz	Étrangères	channel	
+1367	Dizi Arabe	Étrangères	channel	
+1374	Al Arabiya News Channel	Étrangères	channel	
+1375	Al Ekhbariya TV	Étrangères	channel	
+1376	Asharq News	Étrangères	channel	
+1377	Saudi TV	Étrangères	channel	
+1378	Sunnah TV	Étrangères	channel	
+1382	Rotana Aflam+	Étrangères	channel	
+1383	Rotana Cinema	Étrangères	channel	
+1384	Rotana Cinéma+ FR	Étrangères	channel	
+1385	Rotana Classic	Étrangères	channel	
+1386	Rotana Drama	Étrangères	channel	
+1387	Rotana Kids	Étrangères	channel	
+1389	Iqraa	Étrangères	channel	
+1391	Rotana HD+	Étrangères	channel	
+1392	Rotana M+	Étrangères	channel	
+1394	Saudi Quran	Étrangères	channel	
+1396	Al Majd Documentary	Étrangères	channel	
+1397	Iqraa International	Étrangères	channel	
+1398	Al Majd Elmiya	Étrangères	channel	
+1408	Al Watania TV	Étrangères	channel	
+1409	Noursat	Étrangères	channel	
+1413	Rotana Clip	Étrangères	channel	
+1414	Rotana Music Channel	Étrangères	channel	
+1416	Al Jadeed	Étrangères	channel	
+1417	Al Mayadeen	Étrangères	channel	
+1418	LBC Sat	Étrangères	channel	
+1419	NBN	Étrangères	channel	
+1420	One MTV Lebanon	Étrangères	channel	
+1421	O'TV	Étrangères	channel	
+1422	Télé Liban	Étrangères	channel	
+1424	Murr TV	Étrangères	channel	
+1426	Nour Al Koddas	Étrangères	channel	
+1437	Sharjah TV	Étrangères	channel	
+1441	Sky News Arabia	Étrangères	channel	
+1443	Majid	Étrangères	channel	
+1451	Al Majd Al Hadeeth Al Nabawy	Étrangères	channel	
+1452	Al Majd Holy Quran	Étrangères	channel	
+1453	Al Majd Space Channel	Étrangères	channel	
+1455	Roya TV	Étrangères	channel	
+1459	Al Araby TV	Étrangères	channel	
+1460	Al Jazeera	Étrangères	channel	
+1462	Kuwait TV	Étrangères	channel	
+1466	Al Resalah	Étrangères	channel	
+1470	Syria TV	Étrangères	channel	
+1475	Lana TV	Étrangères	channel	
+1479	Israel Plus	Étrangères	channel	
+1483	Oman TV	Étrangères	channel	
+1523	Antena 3	Étrangères	channel	
+1524	STAR TVE	Étrangères	channel	
+1525	Atres Series	Étrangères	channel	
+1526	Real Madrid TV	Étrangères	channel	
+1527	Telemadrid	Étrangères	channel	
+1528	TV3 CAT	Étrangères	channel	
+1529	Galicia TV	Étrangères	channel	
+1530	ETB1ON	Étrangères	channel	
+1531	All Flamenco	Étrangères	channel	
+1533	TVE Internacional	Étrangères	channel	
+1534	Canal 24 Horas	Étrangères	channel	
+1555	Arte Allemand	Étrangères	channel	
+1556	DW-TV	Étrangères	channel	
+1567	RTL	Étrangères	channel	
+1568	RTL2	Étrangères	channel	
+1569	Super RTL	Étrangères	channel	
+1570	RTL Nitro	Étrangères	channel	
+1571	Vox	Étrangères	channel	
+1572	ProSieben	Étrangères	channel	
+1573	Sat1	Étrangères	channel	
+1574	NTV	Étrangères	channel	
+1575	Welt	Étrangères	channel	
+1592	RTP Mundo	Étrangères	channel	
+1593	RTP Noticias	Étrangères	channel	
+1604	SIC Internacional	Étrangères	channel	
+1605	TVI Internacional	Étrangères	channel	
+1606	Correio da Manhã	Étrangères	channel	
+1607	SIC Noticias	Étrangères	channel	
+1608	A Bola TV	Étrangères	channel	
+1609	V+ TVI	Étrangères	channel	
+1610	SIC Novelas	Étrangères	channel	
+1611	Canal Q	Étrangères	channel	
+1627	Rai Uno	Étrangères	channel	
+1628	Rai Due	Étrangères	channel	
+1629	Rai Tre	Étrangères	channel	
+1640	Mediaset Italia	Étrangères	channel	
+1641	TGCOM24	Étrangères	channel	
+1660	ANT1	Étrangères	channel	
+1668	OstWest 24	Étrangères	channel	
+1669	RTVI	Étrangères	channel	
+1670	Silk Way	Étrangères	channel	
+1671	Svoboda+	Étrangères	channel	
+1682	Belarus Tomorrow	Étrangères	channel	
+1683	Continent-E International	Étrangères	channel	
+1684	Detective TV	Étrangères	channel	
+1685	Family TV	Étrangères	channel	
+1686	Gordon Live	Étrangères	channel	
+1687	Kinomir	Étrangères	channel	
+1688	Peretz	Étrangères	channel	
+1689	Svoboda	Étrangères	channel	
+1690	Svoboda News	Étrangères	channel	
+1691	TeleBom/TeleDom	Étrangères	channel	
+1692	Tiji Russia	Étrangères	channel	
+1693	TNT Russia	Étrangères	channel	
+1694	TV Rain	Étrangères	channel	
+1695	TV-3 International	Étrangères	channel	
+1696	Russia's Future	Étrangères	channel	
+1706	1TV Armenia	Étrangères	channel	
+1711	Shant Premium	Étrangères	channel	
+1712	Shant Serial	Étrangères	channel	
+1713	Shant Kids	Étrangères	channel	
+1714	Shant Music	Étrangères	channel	
+1720	RTV Pink Plus	Étrangères	channel	
+1721	RTV Pink Extra	Étrangères	channel	
+1722	RTV Pink Film	Étrangères	channel	
+1723	RTV Pink Music	Étrangères	channel	
+1780	TVP Polonia	Étrangères	channel	
+1784	iTVN	Étrangères	channel	
+1785	TVN 24	Étrangères	channel	
+1790	Espreso	Étrangères	channel	
+1791	DIM	Étrangères	channel	
+1792	Freedom	Étrangères	channel	
+1798	TVRI	Étrangères	channel	
+1802	Pro TV International	Étrangères	channel	
+1869	Euromed TV	Étrangères	channel	
+1870	Vietnam Today	Étrangères	channel	
+1876	Mandarin TV	Étrangères	channel	
+1877	New Tang Dynasty Television	Étrangères	channel	
+1878	CGTN	Étrangères	channel	
+1879	CGTN Documentaire	Étrangères	channel	
+1880	CGTN Français	Étrangères	channel	
+1884	Beijing TV	Étrangères	channel	
+1885	CCTV-3	Étrangères	channel	
+1886	CCTV-4	Étrangères	channel	
+1887	Great Wall Elite	Étrangères	channel	
+1888	Greater Bay Area TV	Étrangères	channel	
+1889	Hunan Satellite TV	Étrangères	channel	
+1890	China Movie	Étrangères	channel	
+1891	La Chaîne Internationale de Jiangsu	Étrangères	channel	
+1892	Phoenix Chinese News and Entertainment	Étrangères	channel	
+1893	Phoenix Infonews	Étrangères	channel	
+1894	Shanghai Dragon TV	Étrangères	channel	
+1895	Zhejiang Star TV	Étrangères	channel	
+1906	Arirang	Étrangères	channel	
+1910	KBS World	Étrangères	channel	
+1914	NHK World Premium	Étrangères	channel	
+1918	B4U Movies	Étrangères	channel	
+1919	B4U Music	Étrangères	channel	
+1924	Utsav Bharat	Étrangères	channel	
+1925	Utsav Plus	Étrangères	channel	
+1926	Utsav Gold	Étrangères	channel	
+1930	Zee TV	Étrangères	channel	
+1931	Zee Cinema	Étrangères	channel	
+1934	Times Now	Étrangères	channel	
+1935	ET Now	Étrangères	channel	
+1936	Zoom	Étrangères	channel	
+1937	Pickleball Now	Étrangères	channel	
+1938	Times Now Navbharat	Étrangères	channel	
+1949	Geo TV	Étrangères	channel	
+1950	Geo News	Étrangères	channel	
+1963	Telesur	Étrangères	channel	
+1966	De Pelicula	Étrangères	channel	
+1967	Las Estrellas	Étrangères	channel	
+1968	Ritmoson Latino	Étrangères	channel	
+1969	Telehit	Étrangères	channel	
+1970	TL Novelas	Étrangères	channel	
+1971	Daystar Español	Étrangères	channel	
+1974	HLIVE	Étrangères	channel	
+1978	Daystar	Étrangères	channel	
+1981	TF1 4K	Étrangères	channel	
+1982	France 2 UHD	Étrangères	channel	
+1983	France 2 UHD HDR	Étrangères	channel	
+1993	Stingray Festival 4K	Étrangères	channel	

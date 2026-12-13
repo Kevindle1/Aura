@@ -23,6 +23,9 @@ import com.aura.tv.ui.player.PlayerInfo
 import com.aura.tv.ui.player.PlayerUiState
 import com.aura.tv.ui.shell.ShellScreen
 import com.aura.tv.ui.shell.ShellTab
+import com.aura.tv.ui.platform.PlatformScreen
+import com.aura.tv.ui.player.LiveBanner
+import com.aura.tv.model.Platform
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -66,7 +69,7 @@ class ScreenshotTest {
 
     @Test fun home_scrolled_to_live_row() {
         shell(ShellTab.HOME)
-        repeat(4) { compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }; compose.waitForIdle() }
+        repeat(5) { compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }; compose.waitForIdle() }
         compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
@@ -136,5 +139,69 @@ class ScreenshotTest {
         shot("09_prod_empty")
     }
 
-    @Suppress("unused") private val unusedKinds = BrowseKind.entries
+    private fun press(keys: List<Key>) = keys.forEach {
+        compose.onRoot().performKeyInput { pressKey(it) }
+        compose.waitForIdle()
+    }
+
+    @Test fun home_platforms_row() {
+        shell(ShellTab.HOME)
+        press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionRight))
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        shot("10_home_platforms")
+    }
+
+    @Test fun platform_page_netflix() {
+        val container = testContainer()
+        compose.setContent { AuraTestHarness(container) { PlatformScreen(Platform.NETFLIX, nav.navigator) } }
+        compose.waitForIdle()
+        shot("11_platform_netflix")
+    }
+
+    @Test fun platform_page_disney_rows() {
+        val container = testContainer()
+        compose.setContent { AuraTestHarness(container) { PlatformScreen(Platform.DISNEY_PLUS, nav.navigator) } }
+        compose.waitForIdle()
+        press(listOf(Key.DirectionDown))
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        shot("12_platform_disney_rows")
+    }
+
+    @Test fun full_catalogue() {
+        val container = testContainer()
+        compose.setContent { AuraTestHarness(container) { PlatformScreen(null, nav.navigator) } }
+        compose.waitForIdle()
+        shot("13_catalogue_complet")
+    }
+
+    @Test fun movies_filtered_by_platform() {
+        shell(ShellTab.MOVIES)
+        press(listOf(Key.DirectionUp, Key.DirectionUp, Key.DirectionRight, Key.DirectionCenter))
+        shot("14_movies_netflix_filter")
+    }
+
+    @Test fun live_number_entry() {
+        shell(ShellTab.LIVE)
+        press(listOf(Key.DirectionDown, Key.DirectionDown, Key.Two, Key.Zero))
+        shot("15_live_number_entry")
+    }
+
+    @Test fun live_banner() {
+        val container = testContainer()
+        val channel = kotlinx.coroutines.runBlocking { container.catalog.channels() }.first { it.number == 2 }
+        compose.setContent {
+            AuraTestHarness(container) {
+                Box(Modifier.fillMaxSize().background(AuraColors.Background)) {
+                    com.aura.tv.designsystem.components.AuraImage(
+                        com.aura.tv.model.ImageRef.Resource(R.drawable.demo_backdrop_spring), null, Modifier.fillMaxSize(),
+                    )
+                    LiveBanner(channel, isDemo = true, modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+                }
+            }
+        }
+        compose.waitForIdle()
+        shot("16_live_banner")
+    }
 }

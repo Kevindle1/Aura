@@ -14,6 +14,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.aura.tv.model.MediaId
 import com.aura.tv.ui.detail.MovieDetailScreen
 import com.aura.tv.ui.shell.ShellScreen
+import com.aura.tv.ui.shell.ShellTab
+import com.aura.tv.ui.live.NUMBER_COMMIT_DELAY_MS
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -49,8 +51,12 @@ class NavigationTest {
         assertFocusInside("row_CONTINUE_WATCHING")
 
         press(Key.DirectionDown)
+        assertFocusInside("row_PLATFORMS")
+
+        press(Key.DirectionDown)
         assertFocusInside("row_RECENTLY_ADDED")
 
+        press(Key.DirectionUp)
         press(Key.DirectionUp)
         press(Key.DirectionUp)
         compose.onNode(hasTestTag("heroPlay")).assertIsFocused()
@@ -77,5 +83,45 @@ class NavigationTest {
         compose.onNode(hasTestTag("primaryAction")).assertIsFocused()
         press(Key.DirectionCenter)
         assertEquals("play:demo:movie:spring:true", nav.events.last())
+    }
+
+    @Test fun platformRowOpensAuraCatalogueThenNetflix() {
+        val container = testContainer()
+        compose.setContent { AuraTestHarness(container) { ShellScreen(nav.navigator) } }
+        compose.waitForIdle()
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        compose.onNode(hasTestTag("platform_aura")).assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals("platform:aura", nav.events.last())
+        press(Key.DirectionRight)
+        compose.onNode(hasTestTag("platform_netflix")).assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals("platform:netflix", nav.events.last())
+    }
+
+    @Test fun liveNumbersTuneChannelsAndOpenApps() {
+        val container = testContainer()
+        compose.setContent { AuraTestHarness(container) { ShellScreen(nav.navigator, initialTab = ShellTab.LIVE) } }
+        compose.waitForIdle()
+        assertFocusInside("channelList")
+
+        // « 2 » puis OK : France 2, sans attendre le délai de validation.
+        press(Key.Two)
+        press(Key.DirectionCenter)
+        assertEquals("play:demo:channel:2:false", nav.events.last())
+
+        // « 63 » puis attente : application Netflix (numérotation Freebox).
+        press(Key.Six)
+        press(Key.Three)
+        compose.mainClock.advanceTimeBy(NUMBER_COMMIT_DELAY_MS + 100)
+        compose.waitForIdle()
+        assertEquals("platform:netflix", nav.events.last())
+
+        // « 200 » : univers Sport, le focus va sur sa première chaîne.
+        press(Key.Two); press(Key.Zero); press(Key.Zero)
+        compose.mainClock.advanceTimeBy(NUMBER_COMMIT_DELAY_MS + 100)
+        compose.waitForIdle()
+        compose.onNode(hasTestTag("channel_201")).assertIsFocused()
     }
 }

@@ -55,6 +55,8 @@ import com.aura.tv.designsystem.AuraMotion
 import com.aura.tv.designsystem.AuraTheme
 import com.aura.tv.designsystem.AuraTvMetrics
 import com.aura.tv.designsystem.components.AuraButton
+import com.aura.tv.designsystem.components.AuraCatalogCard
+import com.aura.tv.designsystem.components.PlatformCard
 import com.aura.tv.designsystem.components.LandscapeCard
 import com.aura.tv.designsystem.components.PosterCard
 import com.aura.tv.designsystem.components.SectionTitle
@@ -103,13 +105,18 @@ fun HomeScreen(navigator: AuraNavigator) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun HomeContentView(content: HomeContent, navigator: AuraNavigator) {
+fun HomeContentView(
+    content: HomeContent,
+    navigator: AuraNavigator,
+    screenKey: String = "home",
+    featuredOverline: String = "À la une",
+) {
     val now = LocalNow.current
     val featured = content.featured.firstOrNull()
-    val featuredInfo = featured?.toFocusInfo(overline = "À la une")
+    val featuredInfo = featured?.toFocusInfo(overline = featuredOverline)
     var focused by remember { mutableStateOf(featuredInfo) }
     var heroHasFocus by remember { mutableStateOf(true) }
-    val entry = rememberEntryFocus("home", LocalAllowFocusGrab.current)
+    val entry = rememberEntryFocus(screenKey, LocalAllowFocusGrab.current)
     val listState = rememberLazyListState()
 
     val open: (HomeTile) -> Unit = { tile ->
@@ -117,11 +124,18 @@ fun HomeContentView(content: HomeContent, navigator: AuraNavigator) {
             is HomeTile.Poster -> openItem(tile.item, navigator)
             is HomeTile.Resume -> navigator.play(tile.episode?.id ?: tile.item.id, true)
             is HomeTile.Live -> navigator.play(tile.channel.id, false)
+            is HomeTile.PlatformEntry -> navigator.openPlatform(tile.platform)
         }
     }
 
     Box(Modifier.fillMaxSize()) {
         ImmersiveBackdrop(image = (if (heroHasFocus) featuredInfo else focused)?.backdrop)
+        // Halo de la plateforme focalisée : on reconnaît Netflix, Disney+… à la couleur.
+        val tint = if (heroHasFocus) null else focused?.tint
+        val tintAlpha by animateFloatAsState(if (tint != null) 1f else 0f, tween(AuraMotion.StandardMillis), label = "tint")
+        var lastTint by remember { mutableStateOf(Color.Transparent) }
+        if (tint != null) lastTint = Color(tint)
+        SignatureHalo(lastTint, Modifier.alpha(tintAlpha))
 
         // Panneau d'information de l'élément focalisé (masqué quand le focus est dans « À la une »).
         val infoAlpha by animateFloatAsState(if (heroHasFocus) 0f else 1f, tween(AuraMotion.StandardMillis), label = "info")
@@ -159,7 +173,7 @@ fun HomeContentView(content: HomeContent, navigator: AuraNavigator) {
                         )
                     }
                 }
-                items(content.sections, key = { it.kind.name }) { section ->
+                items(content.sections, key = { it.id }) { section ->
                     HomeRow(
                         section = section,
                         entry = entry,
@@ -220,7 +234,7 @@ private fun Hero(
 fun InfoText(info: FocusInfo, synopsisLines: Int, modifier: Modifier = Modifier, titleStyleLarge: Boolean = true) {
     Column(modifier) {
         if (info.overline != null) {
-            Text(info.overline.uppercase(), style = AuraTheme.type.overline, color = AuraColors.OnSurfaceMuted)
+            Text(info.overline.uppercase(), style = AuraTheme.type.overline, color = LocalOverlineColor.current)
             Spacer(Modifier.height(4.dp))
         }
         Text(
@@ -243,6 +257,29 @@ fun InfoText(info: FocusInfo, synopsisLines: Int, modifier: Modifier = Modifier,
             )
         }
     }
+}
+
+/** Couleur des surtitres (« À LA UNE »…) ; une page plateforme y met sa couleur signature. */
+val LocalOverlineColor = androidx.compose.runtime.staticCompositionLocalOf { AuraColors.OnSurfaceMuted }
+
+/** Halo diffus en haut à gauche, à la couleur signature d'une plateforme. */
+@Composable
+fun SignatureHalo(color: Color, modifier: Modifier = Modifier, strength: Float = 0.42f) {
+    Box(
+        modifier
+            .fillMaxSize()
+            .drawWithContent {
+                drawRect(
+                    Brush.radialGradient(
+                        0f to color.copy(alpha = strength),
+                        0.55f to color.copy(alpha = strength * 0.25f),
+                        1f to Color.Transparent,
+                        center = androidx.compose.ui.geometry.Offset(size.width * 0.12f, size.height * 0.05f),
+                        radius = size.width * 0.75f,
+                    ),
+                )
+            },
+    )
 }
 
 @Composable
@@ -273,12 +310,12 @@ private fun HomeRow(
         // Pivot horizontal : la carte focalisée reste alignée sur la marge de gauche.
         CompositionLocalProvider(LocalBringIntoViewSpec provides rememberPivotSpec(AuraTvMetrics.SafeHorizontal)) {
             LazyRow(
-                modifier = Modifier.focusRestorer().testTag("row_${section.kind.name}"),
+                modifier = Modifier.focusRestorer().testTag("row_${section.id}"),
                 contentPadding = PaddingValues(horizontal = AuraTvMetrics.SafeHorizontal),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 items(section.tiles, key = { it.key }) { tile ->
-                    val tileModifier = with(entry) { Modifier.remembered("${section.kind}.${tile.key}") }
+                    val tileModifier = with(entry) { Modifier.remembered("${section.id}.${tile.key}") }
                     when (tile) {
                         is HomeTile.Poster -> PosterCard(
                             title = tile.item.title,
@@ -297,6 +334,14 @@ private fun HomeRow(
                             onFocused = { onFocus(tile) },
                             modifier = tileModifier,
                         )
+                        is HomeTile.PlatformEntry -> {
+                            val platform = tile.platform
+                            if (platform == null) {
+                                AuraCatalogCard(onClick = { onOpen(tile) }, onFocused = { onFocus(tile) }, modifier = tileModifier.testTag("platform_aura"))
+                            } else {
+                                PlatformCard(platform, onClick = { onOpen(tile) }, onFocused = { onFocus(tile) }, modifier = tileModifier.testTag("platform_${platform.id}"))
+                            }
+                        }
                         is HomeTile.Live -> {
                             val program = tile.channel.currentProgram(now)
                             LandscapeCard(

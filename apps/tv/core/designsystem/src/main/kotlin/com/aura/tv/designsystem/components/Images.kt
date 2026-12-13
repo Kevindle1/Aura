@@ -93,24 +93,31 @@ fun FallbackPoster(title: String, modifier: Modifier = Modifier, subtitle: Strin
 }
 
 /** Arrière-plan plein écran avec voiles : lisibilité du texte à gauche et en bas. */
+/**
+ * Couleur vers laquelle les fonds immersifs se fondent. AURA par défaut ; une page plateforme
+ * la remplace par le fond de la plateforme.
+ */
+val LocalScrimColor = androidx.compose.runtime.staticCompositionLocalOf { AuraColors.Scrim }
+
 @Composable
 fun BackdropScrims(modifier: Modifier = Modifier, leftStrength: Float = 0.92f, bottomStrength: Float = 1f) {
+    val scrim = LocalScrimColor.current
     Box(
         modifier
             .fillMaxSize()
             .background(
                 Brush.horizontalGradient(
-                    0f to AuraColors.Scrim.copy(alpha = leftStrength),
-                    0.45f to AuraColors.Scrim.copy(alpha = leftStrength * 0.55f),
-                    0.75f to AuraColors.Scrim.copy(alpha = 0f),
+                    0f to scrim.copy(alpha = leftStrength),
+                    0.45f to scrim.copy(alpha = leftStrength * 0.55f),
+                    0.75f to scrim.copy(alpha = 0f),
                 ),
             )
             .background(
                 Brush.verticalGradient(
-                    0f to AuraColors.Scrim.copy(alpha = 0.35f),
-                    0.18f to AuraColors.Scrim.copy(alpha = 0f),
-                    0.55f to AuraColors.Scrim.copy(alpha = 0f),
-                    1f to AuraColors.Scrim.copy(alpha = bottomStrength),
+                    0f to scrim.copy(alpha = 0.35f),
+                    0.18f to scrim.copy(alpha = 0f),
+                    0.55f to scrim.copy(alpha = 0f),
+                    1f to scrim.copy(alpha = bottomStrength),
                 ),
             ),
     )
