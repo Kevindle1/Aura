@@ -189,7 +189,7 @@ class CatalogIndex(
                     streams[id] = StreamRef(snap.sourceId, m.locator)
                     if (m.adult || m.genres.any(::adultLabel)) adult += id
                     if (m.group.isNotBlank()) groups[id] = groupKey(GroupKind.MOVIE, m.group)
-                    val (cleanTitle, tags) = Versions.split(m.title)
+                    val (cleanTitle, tags) = Versions.split(com.aura.tv.model.CountryPrefix.strip(m.title))
                     movieTags[id] = tags
                     rawMovies += Movie(
                         id = id, title = cleanTitle, year = m.year ?: 0, durationMinutes = m.durationMinutes ?: 0,
@@ -255,7 +255,7 @@ class CatalogIndex(
                 })
             }
             return Series(
-                id = id, title = s.title, firstYear = s.year ?: 0, lastYear = s.year, genres = s.genres,
+                id = id, title = com.aura.tv.model.CountryPrefix.strip(s.title), firstYear = s.year ?: 0, lastYear = s.year, genres = s.genres,
                 synopsis = s.synopsis, creators = s.creators, cast = s.cast,
                 poster = s.poster?.let(ImageRef::Url), backdrop = (s.backdrop ?: s.poster)?.let(ImageRef::Url),
                 seasons = seasons, addedAtMillis = s.addedAtMillis,

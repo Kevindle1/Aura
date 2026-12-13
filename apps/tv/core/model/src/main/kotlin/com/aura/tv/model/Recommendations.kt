@@ -120,7 +120,7 @@ object Recommendations {
      */
     fun sagaKey(title: String): SagaKey? {
         val clean = title.replace(BRACKETED, "")
-            .replace(COUNTRY, "") // préfixe de pays des listes IPTV : « FR - »
+            .let(CountryPrefix::strip) // préfixe de pays des listes IPTV : « FR - »
             .trim()
         // Sous-titre après « : » ou « - » : « Dune : Deuxième partie », « Mission: Impossible 2 - … ».
         val head = clean.split(SUBTITLE).first().trim()
@@ -148,7 +148,6 @@ object Recommendations {
     private const val CAST_CONSIDERED = 5
     private val ROMAN = mapOf("II" to 2, "III" to 3, "IV" to 4, "V" to 5, "VI" to 6, "VII" to 7, "VIII" to 8, "IX" to 9)
     private val BRACKETED = Regex("\\s*[\\[(].*?[\\])]")
-    private val COUNTRY = Regex("^[A-Z]{2,3}\\s*[|:\\-–]\\s*")
     private val SUBTITLE = Regex("\\s[:\\-–]\\s|:\\s")
     private val NUMBERED = Regex("^(.*?)\\s+(\\d{1,2}|${ROMAN.keys.joinToString("|")})$", RegexOption.IGNORE_CASE)
     private val MARKS = Regex("\\p{M}+")

@@ -219,11 +219,9 @@ class M3uConnector(private val http: SourceHttp) : SourceConnector {
     override fun streamUrl(config: SourceConfig, secrets: SourceSecrets, locator: String): String = locator
 
     companion object {
-        private val GROUP_PREFIX = Regex("^\\s*\\[?[A-Z]{2,3}\\]?\\s*[|:\\-]\\s*")
-
         /** « FR | FILMS ACTION » → « Films action » ; groupes vides ignorés. */
         fun cleanGroup(group: String): String? {
-            val g = group.replace(GROUP_PREFIX, "").trim()
+            val g = com.aura.tv.model.CountryPrefix.strip(group).trim()
             if (g.isEmpty()) return null
             return g.lowercase().replaceFirstChar { it.titlecase() }
         }

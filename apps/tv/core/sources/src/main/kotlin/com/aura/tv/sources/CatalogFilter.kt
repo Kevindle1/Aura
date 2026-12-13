@@ -44,10 +44,8 @@ data class CatalogFilter(
         groupKey(kind, raw) in hiddenGroups || prefixOf(raw)?.let { it in hiddenPrefixes } == true
 
     companion object {
-        private val PREFIX = Regex("^\\s*(?:[\\[(]([A-Z]{2,3})[\\])]|([A-Z]{2,3})\\s*[|:\\-])")
-
         /** « FR | SPORTS » → « FR » ; « [AR] Films » → « AR ». */
-        fun prefixOf(raw: String): String? = PREFIX.find(raw)?.groupValues?.let { it[1].ifEmpty { it[2] } }
+        fun prefixOf(raw: String): String? = com.aura.tv.model.CountryPrefix.code(raw)
     }
 }
 

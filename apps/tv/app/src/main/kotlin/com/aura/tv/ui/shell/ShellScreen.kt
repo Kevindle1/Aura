@@ -8,6 +8,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.Arrangement
@@ -75,8 +82,14 @@ fun ShellScreen(navigator: AuraNavigator, initialTab: ShellTab = ShellTab.HOME) 
     // Retour depuis le contenu : remonte d'abord à la barre d'onglets (convention TV).
     BackHandler(enabled = !topBarHasFocus) { tabFocus.tryRequestFocus() }
 
+    val contentFocus = remember { FocusRequester() }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+
     Box(Modifier.fillMaxSize().background(AuraColors.Background)) {
         CompositionLocalProvider(LocalAllowFocusGrab provides !topBarHasFocus) {
+          // Le contenu passe sous la barre : sur l'accueil, la liste commence en haut de l'écran et la
+          // recherche « vers le bas » ne la trouvait pas (bloqué dans le menu). Entrée explicite.
+          Box(Modifier.fillMaxSize().focusRequester(contentFocus).focusGroup()) {
             when (tab) {
                 ShellTab.HOME -> HomeScreen(navigator)
                 ShellTab.MOVIES -> BrowseScreen(BrowseKind.MOVIES, navigator)
@@ -85,6 +98,7 @@ fun ShellScreen(navigator: AuraNavigator, initialTab: ShellTab = ShellTab.HOME) 
                 ShellTab.SEARCH -> SearchScreen(navigator)
                 ShellTab.SETTINGS -> SettingsScreen(navigator)
             }
+          }
         }
         // Voile plus haut que la barre : les onglets restent lisibles même sur une affiche claire.
         Box(
@@ -97,7 +111,14 @@ fun ShellScreen(navigator: AuraNavigator, initialTab: ShellTab = ShellTab.HOME) 
             selected = tab,
             onSelect = { selected = it.ordinal },
             tabFocus = tabFocus,
-            modifier = Modifier.onFocusChanged { topBarHasFocus = it.hasFocus },
+            modifier = Modifier
+                .onFocusChanged { topBarHasFocus = it.hasFocus }
+                .onPreviewKeyEvent { e ->
+                    if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown) {
+                        if (!focusManager.moveFocus(FocusDirection.Down)) contentFocus.tryRequestFocus()
+                        true
+                    } else false
+                },
         )
     }
 }

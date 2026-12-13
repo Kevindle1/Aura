@@ -80,7 +80,6 @@ class ChannelPlan(
         }
 
         private val NON_ALNUM = Regex("[^a-z0-9]")
-        private val COUNTRY_PREFIX = Regex("^\\s*\\[?[A-Z]{2,3}\\]?\\s*[|:\\-]\\s*")
         private val QUALITY = Regex("\\b(FHD|UHD|HD|SD|4K|HEVC|H265)\\b", RegexOption.IGNORE_CASE)
 
         /** Clé de comparaison : sans accents, sans casse, sans ponctuation ni espaces. */
@@ -95,7 +94,7 @@ class ChannelPlan(
          * mentions de qualité (HD, FHD, UHD, 4K, HEVC) et de fuseau (+1 exclu, c'est une autre chaîne).
          */
         fun stripDecorations(name: String): String =
-            name.replace(COUNTRY_PREFIX, "")
+            CountryPrefix.strip(name)
                 .replace(QUALITY, "")
                 .trim()
     }

@@ -3,6 +3,7 @@ package com.aura.tv
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isFocused
@@ -66,6 +67,28 @@ class NavigationTest {
         // Du haut de l'accueil vers la barre d'onglets.
         press(Key.DirectionUp)
         assertFocusInside("topTabs")
+    }
+
+    /** Philips : texte agrandi, contenu sous la barre. Du menu, « bas » entre dans l'accueil (0.2.8 : bloqué). */
+    @Test fun homeTabsGoDownIntoContentWithLargeText() {
+        val container = testContainer()
+        compose.setContent {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, fontScale = 1.3f),
+            ) { AuraTestHarness(container) { ShellScreen(nav.navigator) } }
+        }
+        compose.waitForIdle()
+        compose.onNode(hasTestTag("heroPlay")).assertIsDisplayed()
+        press(Key.DirectionUp)
+        assertFocusInside("topTabs")
+        press(Key.DirectionDown)
+        assertFocusInside("homeRows")
+        // Et toujours vers le bas dans Films (pas de régression).
+        press(Key.DirectionUp)
+        press(Key.DirectionRight)
+        press(Key.DirectionDown)
+        compose.onNode(isFocused() and hasAnyAncestor(hasTestTag("topTabs"))).assertDoesNotExist()
     }
 
     @Test fun okOnResumeTileStartsPlaybackWithResume() {
